@@ -15,4 +15,6 @@ Import each capability from its listed entry.
 
 Source and built root/contracts/graph entries undergo complete declaration graph checks with ES-only libraries and Bundler/NodeNext resolution. Required third-party source types ship in dependencies. Call `dispose()` on combined cancellation signals to release listeners.
 
+The SM4-CBC credential format uses Base64 for the IV followed by complete ciphertext blocks. The Server validates the block length and PKCS#7 padding before reading credentials. [Server decryption](../../apps/server/pkg/utils/sm4.go)
+
 References: [exports](../../packages/studio-core/package.json), [source entries](../../packages/studio-core/src), [cross-platform encryption tests](../../packages/studio-core/src/crypto.cross.test.ts), [boundary checker](../../packages/studio-core/scripts/check-boundaries.mjs).
