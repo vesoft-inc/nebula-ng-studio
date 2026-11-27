@@ -79,8 +79,54 @@ func TestSnapshotServiceRejectsInvalidDependenciesAndFilters(t *testing.T) {
 	)
 	require.Error(t, err)
 
-	_, err = NewSnapshotService(contextWithUser("alice"), serviceContext).List(
-		&types.GetSnapshotsParams{Page: 1, PageSize: 10, Filter: `{"name":1}`},
-	)
-	require.Error(t, err)
+	service := NewSnapshotService(contextWithUser("alice"), svc.NewServiceContext(config.Config{}, nil))
+	for _, filter := range []string{`{"name":1}`, `{"graph":["demo"]}`, `{"host":"another-host"}`, `{"username":"bob"}`} {
+		_, err := service.List(&types.GetSnapshotsParams{Page: 1, PageSize: 10, Filter: filter})
+		requireInvalidFilter(t, filter, err)
+	}
+}
+
+func TestSnapshotServiceListFiltersLegacySnapshotLookup(t *testing.T) {
+	serviceContext := newExplorerServiceContext(t)
+	alice := NewSnapshotService(contextWithUser("alice"), serviceContext)
+	bob := NewSnapshotService(contextWithUser("bob"), serviceContext)
+
+	params := &types.AddSnapshotParams{Name: "Demo", Graph: "demo", SchemaPath: "/demo"}
+	created, err := alice.Add(params)
+	require.NoError(t, err)
+	_, err = alice.Add(params)
+	require.NoError(t, err)
+	_, err = bob.Add(params)
+	require.NoError(t, err)
+
+	// Older snapshot detail responses can omit schemaPath. The Explorer then
+	// looks up the ID in the list filtered by the current schema.
+	filter := map[string]string{"id": created.ID, "schema_path": "/demo"}
+	encoded, err := json.Marshal(filter)
+	require.NoError(t, err)
+	request := &types.GetSnapshotsParams{Page: 1, PageSize: 1, Filter: string(encoded)}
+	result, err := alice.List(request)
+	require.NoError(t, err)
+	require.Equal(t, 1, result.Total)
+	require.Len(t, result.Items, 1)
+	require.Equal(t, created.ID, result.Items[0].ID)
+
+	result, err = bob.List(request)
+	require.NoError(t, err)
+	require.Zero(t, result.Total)
+	require.Empty(t, result.Items)
+
+	filter["schema_path"] = "/other"
+	encoded, err = json.Marshal(filter)
+	require.NoError(t, err)
+	request.Filter = string(encoded)
+	result, err = alice.List(request)
+	require.NoError(t, err)
+	require.Zero(t, result.Total)
+	require.Empty(t, result.Items)
+
+	result, err = alice.List(&types.GetSnapshotsParams{Page: 1, PageSize: 10, Filter: `{"graph":"another"}`})
+	require.NoError(t, err)
+	require.Zero(t, result.Total)
+	require.Empty(t, result.Items)
 }
