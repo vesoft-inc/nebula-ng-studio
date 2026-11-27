@@ -149,3 +149,46 @@ func TestOptionalStartupPlugins(t *testing.T) {
 		}
 	}
 }
+
+func TestCompleteAuthSetsTokenIssuer(t *testing.T) {
+	t.Setenv(tokenSecretEnv, "test-signing-key")
+	t.Setenv(encryptPassphraseEnv, "0123456789abcdef")
+	tests := []struct {
+		name        string
+		configValue string
+		envValue    string
+		want        string
+	}{
+		{name: "default", want: "studio"},
+		{name: "configured", configValue: " studio-west ", want: "studio-west"},
+		{name: "environment override", configValue: "studio-west", envValue: " studio-east ", want: "studio-east"},
+		{name: "blank environment override", configValue: "studio-west", envValue: " ", want: "studio"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			unsetEnvForTest(t, tokenIssuerEnv)
+			if tt.envValue != "" {
+				t.Setenv(tokenIssuerEnv, tt.envValue)
+			}
+			cfg := Config{Auth: Auth{TokenIssuer: tt.configValue}}
+			if err := cfg.completeAuth(); err != nil {
+				t.Fatalf("complete auth: %v", err)
+			}
+			if cfg.Auth.TokenIssuer != tt.want {
+				t.Fatalf("expected issuer %q, got %q", tt.want, cfg.Auth.TokenIssuer)
+			}
+		})
+	}
+}
+
+func TestCompleteAuthRejectsIssuerContainingSigningKey(t *testing.T) {
+	const signingKey = "test-signing-key"
+	t.Setenv(tokenSecretEnv, signingKey)
+	t.Setenv(encryptPassphraseEnv, "0123456789abcdef")
+	t.Setenv(tokenIssuerEnv, "studio-"+signingKey)
+	var cfg Config
+	err := cfg.completeAuth()
+	if err == nil || strings.Contains(err.Error(), signingKey) {
+		t.Fatal("expected a configuration error that omits the signing key")
+	}
+}

@@ -85,7 +85,7 @@ func TestPluginSessionUsesExistingStudioFormatAndRegisteredClient(t *testing.T) 
 			cfg, params, deps, clients := pluginSessionFixture(t, test.credentials)
 			session, err := openPluginSession(context.Background(), &cfg, params, deps)
 			require.NoError(t, err)
-			decoded, err := auth.Decode(session.Token, cfg.Auth.TokenSecret, cfg.Auth.EncryptPassphrase)
+			decoded, err := auth.Decode(session.Token, cfg.Auth)
 			require.NoError(t, err)
 			var expectedPassword, expectedToken string
 			if test.credentials.Password != nil {

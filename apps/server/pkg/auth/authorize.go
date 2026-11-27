@@ -136,7 +136,7 @@ func CreateToken(authData *AuthData, config *config.Config) (string, error) {
 			EncryptedAuthData: encryptedAuthData,
 			RegisteredClaims: jwt.RegisteredClaims{
 				ExpiresAt: &jwt.NumericDate{Time: time.Unix(expiresAt, 0)},
-				Issuer:    "studio",
+				Issuer:    config.Auth.EffectiveTokenIssuer(),
 			},
 		})
 	return token.SignedString([]byte(config.Auth.TokenSecret))
@@ -209,7 +209,7 @@ func AuthMiddlewareWithCtx(svcCtx *svc.ServiceContext, extraPublicRoutes ...rest
 				return
 			}
 
-			auth, authErr := Decode(tokenCookie.Value, svcCtx.Config.Auth.TokenSecret, svcCtx.Config.Auth.EncryptPassphrase)
+			auth, authErr := Decode(tokenCookie.Value, svcCtx.Config.Auth)
 			if authErr != nil {
 				svcCtx.ResponseHandler.Handle(w, r, nil, withErrorMessage(ecode.ErrSession, authErr))
 				return
@@ -370,30 +370,22 @@ func recreateOAuth2Client(authData *AuthData) (*nebula.Client, error) {
 	return client, nil
 }
 
-func Decode(tokenString, secret string, passphrase string) (*AuthData, error) {
+func Decode(tokenString string, authConfig config.Auth) (*AuthData, error) {
 	claims := authClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, &claims, func(token *jwt.Token) (interface{}, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-		}
-		return []byte(secret), nil
-	})
+	token, err := jwt.ParseWithClaims(tokenString, &claims, func(*jwt.Token) (interface{}, error) {
+		return []byte(authConfig.TokenSecret), nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil {
 		return nil, err
 	}
-	// Capturing signature invalid error in the situation of data tamper,
-	// other validation errors are ignored
-	if ve, ok := err.(*jwt.ValidationError); ok {
-		if ve.Errors == jwt.ValidationErrorSignatureInvalid {
-			return nil, errors.New("token signature validation failed")
-		}
+	if !token.Valid {
+		return nil, errors.New("invalid token")
+	}
+	if claims.Issuer != authConfig.EffectiveTokenIssuer() {
+		return nil, errors.New("token has invalid issuer")
 	}
 
-	if _, ok := token.Claims.(*authClaims); !ok {
-		return nil, errors.New("couldn't handle this token")
-	}
-
-	decryptedAuthData, err := Decrypt(claims.EncryptedAuthData, passphrase)
+	decryptedAuthData, err := Decrypt(claims.EncryptedAuthData, authConfig.EncryptPassphrase)
 	if err != nil {
 		return nil, err
 	}
