@@ -33,6 +33,10 @@ Root `pnpm build` / Web `build` runs copy:server, replacing `apps/server/assets/
 
 Web/GUI each maintain their own generated `routeTree.gen.ts`. Generate them with `pnpm --filter nebula-studio routes:generate` or `pnpm --filter nebula-gui routes:generate`; each app's lint:types includes generation. Do not edit the trees manually. Prefix route helpers/tests with `-` to exclude them from the route tree.
 
+## Workspace tests
+
+Run `pnpm test` for all six Vitest suites. The command runs one package at a time with up to two workers to keep DOM-heavy suites within their existing deadlines on four-core runners. Use `pnpm --filter <package> test` for a single workspace.
+
 ## Browser regression
 
 Run `pnpm build:server`, `pnpm test:e2e:install` and `pnpm test:e2e:server` to check the production login page. Playwright starts two local Go Server processes on ports 4176 and 4177. Both serve the same staged Web build from `apps/server/assets/public`, one at the root and one under `/studio`. The [login regression](../../e2e/server/login.spec.ts) checks the browser's module and stylesheet responses and waits for the form to render. It requires no Graphd credentials.

@@ -60,7 +60,7 @@ pnpm test
 go -C apps/server test ./...
 ```
 
-All Node workspaces use the root `pnpm-lock.yaml`; package-local npm lockfiles are not used. The ordinary test suites and public CI do not require an external database.
+All Node workspaces use the root `pnpm-lock.yaml`; package-local npm lockfiles are not used. The ordinary test suites and public CI do not require an external database. The root `pnpm test` runs one workspace at a time with up to two Vitest workers. To run a single workspace, use a package filter such as `pnpm --filter nebula-studio test`.
 
 ## Builds
 

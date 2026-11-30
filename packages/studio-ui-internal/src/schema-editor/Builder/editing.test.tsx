@@ -380,25 +380,23 @@ describe('DECIMAL form round trips', () => {
       const buttons = within(dialog).getAllByRole('button', { name: /More|propertySettings/ });
       await user.click(buttons[buttons.length - 1]);
       const [precision, scale] = screen.getAllByRole('spinbutton', { hidden: true }) as HTMLInputElement[];
-      for (const [p, s, invalid] of [
-        ['256', '128', false],
-        ['257', '128', true],
-        ['12', '13', true],
-        ['12', '0', false],
-        ['12.5', '0', true],
-        ['', '11', true],
-        ['', '', false],
-        ['1', '0', false],
+      // Flush validation for each pair of numeric field values.
+      for (const [precisionValue, scaleValue, invalidField] of [
+        ['256', '128', null],
+        ['257', '128', 'precision'],
+        ['12', '13', 'scale'],
+        ['12', '0', null],
+        ['12.5', '0', 'precision'],
+        ['', '11', 'scale'],
+        ['', '', null],
+        ['1', '0', null],
       ] as const) {
-        await user.clear(precision);
-        if (p) await user.type(precision, p);
-        await user.clear(scale);
-        if (s) await user.type(scale, s);
-        await waitFor(() =>
-          expect(
-            precision.getAttribute('aria-invalid') === 'true' || scale.getAttribute('aria-invalid') === 'true'
-          ).toBe(invalid)
-        );
+        await act(async () => {
+          fireEvent.change(precision, { target: { value: precisionValue } });
+          fireEvent.change(scale, { target: { value: scaleValue } });
+        });
+        expect(precision.getAttribute('aria-invalid') === 'true').toBe(invalidField === 'precision');
+        expect(scale.getAttribute('aria-invalid') === 'true').toBe(invalidField === 'scale');
       }
       await user.keyboard('{Escape}');
       await user.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -499,10 +497,10 @@ describe('DECIMAL form round trips', () => {
       // The mocked parent dialog is hidden by MUI's nested popover modal manager.
       const [precision, scale] = screen.getAllByRole('spinbutton', { hidden: true }) as HTMLInputElement[];
       if (edit) {
-        await user.clear(precision);
-        await user.type(precision, '12');
-        await user.clear(scale);
-        await user.type(scale, '3');
+        await act(async () => {
+          fireEvent.change(precision, { target: { value: '12' } });
+          fireEvent.change(scale, { target: { value: '3' } });
+        });
       } else {
         expect(precision.value).toBe('12');
         expect(scale.value).toBe('3');

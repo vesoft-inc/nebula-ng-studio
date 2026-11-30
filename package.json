@@ -20,7 +20,7 @@
     "test:e2e:types": "tsc -p e2e/tsconfig.json",
     "test:e2e:live": "playwright test --config e2e/live.config.ts",
     "test:integration:graphd": "go -C apps/server test -tags=integration ./integration -v",
-    "test": "turbo test",
+    "test": "turbo run test --concurrency=1 -- --minWorkers=1 --maxWorkers=2",
     "lint-staged": "lint-staged",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
