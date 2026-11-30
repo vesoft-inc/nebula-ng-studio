@@ -20,10 +20,11 @@ const studioUrl = (path: string) => web!.replace(/\/$/, '') + path;
 const studioApi = (page: Page, path: string) => new URL('/api-studio' + path, page.url()).href;
 const uniqueName = () => 'studio_e2e_' + randomUUID().replaceAll('-', '');
 
-async function webLogin(page: Page, path: string) {
+async function webLogin(page: Page) {
   const host = new URL('http://' + address);
-  await page.goto(studioUrl(path));
+  await page.goto(studioUrl('/login'));
   await signIn(page, username!, password!, host.hostname, host.port);
+  await expect(page).toHaveURL(studioUrl('/console'));
 }
 
 async function studioData<T>(response: Response | APIResponse, operation: string): Promise<T> {
@@ -39,7 +40,8 @@ async function execGql<Row = unknown>(page: Page, gql: string) {
 }
 
 async function selectWriteSchema(page: Page, schema: string) {
-  await webLogin(page, '/schema-list');
+  await webLogin(page);
+  await page.goto(studioUrl('/schema-list'));
   await page.getByRole('button', { name: 'Path: ' + schema, exact: true }).click();
   await expect(page).toHaveURL(studioUrl(graphTypesPath));
   const current = await execGql<{ path: string }>(page, 'SHOW CURRENT_SCHEMA');
@@ -62,11 +64,16 @@ interface StoredSnapshot {
 test.describe('Studio Server and Graphd', () => {
   test.skip(!(web && address && username && password), 'Studio deployment and Graphd credentials required');
   test('signs in, reads the server version, opens Schema and disconnects', async ({ page }) => {
-    await webLogin(page, '/console');
+    await webLogin(page);
     await runQuery(page, 'SHOW VERSION');
     await expect(page.getByRole('cell', { name: /\d+\.\d+/ }).first()).toBeVisible();
     await page.getByRole('tab', { name: 'Schema', exact: true }).click();
-    await expect(page.getByRole('heading', { name: /graph type list/i })).toBeVisible();
+    await expect(page).toHaveURL(studioUrl(graphTypesPath));
+    await expect(
+      page
+        .getByRole('heading', { name: /^Graph Type List \(\d+\)$/ })
+        .or(page.getByRole('button', { name: 'Create', exact: true }))
+    ).toBeVisible();
     await disconnect(page, username!);
     await expect(page.locator('input[name=password]')).toBeVisible();
   });
@@ -96,7 +103,8 @@ test.describe('Studio Server and Graphd', () => {
     test.setTimeout(90000);
     const name = uniqueName();
     await selectWriteSchema(page, writeSchema!);
-    await page.goto(studioUrl(graphTypesPath + '/create'));
+    await page.getByRole('navigation').getByRole('button', { name: 'Create Graph Type', exact: true }).click();
+    await expect(page).toHaveURL(studioUrl(graphTypesPath + '/create'));
     await page.getByRole('textbox', { name: 'Graph Type Name' }).fill(name);
     for (const [node, position] of [
       ['Person', 0.21],
@@ -117,6 +125,7 @@ test.describe('Studio Server and Graphd', () => {
     await page.getByRole('button', { name: 'Add Property', exact: true }).click();
     await page.getByRole('textbox', { name: 'Prop Name' }).fill('department');
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.locator('.monaco-editor .view-lines')).toContainText(name);
 
     try {
       await page.getByRole('button', { name: 'Create Graph Type', exact: true }).last().click();

@@ -87,7 +87,7 @@ STUDIO_INTEGRATION_GRAPHD_PASSWORD='<password>' \
 pnpm test:integration:graphd
 ```
 
-The profile validates login/session creation, user info, Query, Schema, Explorer Graphd and Snapshot API access, logout, and rejection of the old session. Missing variables fail the explicit profile instead of silently skipping it.
+Use the Studio Server origin as `STUDIO_INTEGRATION_BASE_URL` for this command. Its API stays under `/api-studio` when Web is deployed under a prefix. Every invocation checks live login and session handling, user info, Query, Schema, Explorer Graphd and Snapshot API access, and logout. Missing variables fail this profile.
 
 ## Server API generation
 

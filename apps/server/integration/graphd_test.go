@@ -60,6 +60,7 @@ func TestStudioGraphdIntegration(t *testing.T) {
 	status, response = callAPI(t, client, http.MethodGet, baseURL+"/api-studio/nebula/userInfo", nil, nil)
 	requireSuccessfulAPI(t, "user info", status, response)
 
+	const queryTimeoutMillis = int((10 * time.Second) / time.Millisecond)
 	for name, scenario := range map[string]struct {
 		endpoint string
 		gql      string
@@ -68,7 +69,7 @@ func TestStudioGraphdIntegration(t *testing.T) {
 		"Schema":          {endpoint: "/api-studio/gql/exec", gql: "SHOW SCHEMAS"},
 		"Explorer Graphd": {endpoint: "/api-studio/gql/exec", gql: "SHOW GRAPHS"},
 	} {
-		requestBody, marshalErr := json.Marshal(map[string]interface{}{"gql": scenario.gql, "timeout": 10})
+		requestBody, marshalErr := json.Marshal(map[string]interface{}{"gql": scenario.gql, "timeout": queryTimeoutMillis})
 		if marshalErr != nil {
 			t.Fatalf("encode %s request: %v", name, marshalErr)
 		}
@@ -76,7 +77,7 @@ func TestStudioGraphdIntegration(t *testing.T) {
 		requireSuccessfulAPI(t, name, status, response)
 	}
 
-	status, response = callAPI(t, client, http.MethodGet, baseURL+"/api-studio/explorer/snapshots", nil, nil)
+	status, response = callAPI(t, client, http.MethodGet, baseURL+"/api-studio/explorer/snapshots?page=1&pageSize=10", nil, nil)
 	requireSuccessfulAPI(t, "Explorer snapshots", status, response)
 
 	status, response = callAPI(t, client, http.MethodPost, baseURL+"/api-studio/db/disconnect", []byte("{}"), nil)

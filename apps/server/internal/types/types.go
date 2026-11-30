@@ -72,7 +72,7 @@ type DeleteSnapshotParams struct {
 
 type ExecGQLParams struct {
 	Gql     string `json:"gql"`
-	Timeout int    `json:"timeout,optional"` // timeout in seconds, 0 means use client default
+	Timeout int    `json:"timeout,optional"` // timeout in milliseconds, 0 means use client default
 }
 
 type GetGlobalConfigParams struct {
