@@ -16,6 +16,7 @@
     "test:server": "go -C apps/server test ./...",
     "test:e2e:install": "playwright install chromium",
     "test:e2e": "playwright test",
+    "test:e2e:server": "playwright test --config e2e/server.config.ts",
     "test:e2e:types": "tsc -p e2e/tsconfig.json",
     "test:e2e:live": "playwright test --config e2e/live.config.ts",
     "test:integration:graphd": "go -C apps/server test -tags=integration ./integration -v",

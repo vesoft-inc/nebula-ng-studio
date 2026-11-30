@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, brandEnv);
 
   return {
+    base: './',
     envPrefix: ['STUDIO_BRAND_', 'STUDIO_DEFAULT_LANGUAGE'],
     plugins: [
       tanstackRouter({ target: 'react', autoCodeSplitting: true }),

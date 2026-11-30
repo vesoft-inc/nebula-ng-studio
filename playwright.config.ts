@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
-const hosts = { web: 4174, gui: 4175 };
+const hosts = [
+  { name: 'web', port: 4174, base: '/studio/' },
+  { name: 'gui', port: 4175, base: '/' },
+];
 export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results',
@@ -14,13 +17,13 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     serviceWorkers: 'block',
   },
-  projects: Object.entries(hosts).map(([name, port]) => ({
+  projects: hosts.map(({ name, port }) => ({
     name,
     testMatch: '**/' + name + '/*.spec.ts',
     use: { baseURL: 'http://127.0.0.1:' + port },
   })),
-  webServer: Object.entries(hosts).map(([name, port]) => ({
-    command: 'pnpm --dir apps/' + name + ' exec vite preview --host 127.0.0.1 --strictPort --port ' + port,
-    url: 'http://127.0.0.1:' + port,
+  webServer: hosts.map(({ name, port, base }) => ({
+    command: `pnpm --dir apps/${name} exec vite preview --host 127.0.0.1 --strictPort --port ${port} --base=${base}`,
+    url: `http://127.0.0.1:${port}${base}`,
   })),
 });

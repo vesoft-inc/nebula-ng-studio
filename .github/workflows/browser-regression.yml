@@ -33,12 +33,17 @@ jobs:
           node-version: '24.21.0'
           cache: pnpm
 
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: apps/server/go.sum
+
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build Web and GUI for Playwright
+      - name: Build Studio Server with Web assets and build GUI
         run: |
-          pnpm --filter nebula-studio exec vite build
+          pnpm build:server
           pnpm --filter nebula-gui exec vite build
 
       - name: Install E2E browser
@@ -47,6 +52,7 @@ jobs:
       - name: Run Web and GUI browser regression tests
         run: |
           pnpm test:e2e:types
+          pnpm test:e2e:server
           pnpm test:e2e
 
       - name: Report advisory failure
