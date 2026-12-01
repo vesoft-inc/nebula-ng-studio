@@ -1,6 +1,6 @@
 {
   "name": "@vesoft-inc/studio-core",
-  "version": "0.0.2",
+  "version": "0.0.2-rc.1",
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
