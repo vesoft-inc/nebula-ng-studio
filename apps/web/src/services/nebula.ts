@@ -6,7 +6,7 @@ export const connect = async (payload: { address: string }, config: { headers: {
   return res.data;
 };
 
-export const oauth2Connect = async (payload: { address: string }) => {
+export const oauth2Connect = async (payload: { address: string; redirect?: string }) => {
   const res = await fetcher.post<ServerResponse<{ redirect: string; clientID: string }>>('/db/oauth2-connect', payload);
   return res.data;
 };

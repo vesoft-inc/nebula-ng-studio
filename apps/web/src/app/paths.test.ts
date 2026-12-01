@@ -20,6 +20,16 @@ describe('login return location', () => {
     (path) => expect(loginReturnPath(`?redirect=${encodeURIComponent(path)}`, '/studio')).toBe('/console')
   );
 
+  it('restores the browser fragment carried across the HTTP login redirect', () => {
+    expect(loginReturnPath('?redirect=%2Fstudio%2Fconsole%3Fq%3D1', '/studio', '#row')).toBe('/console?q=1#row');
+    expect(loginReturnPath('?redirect=%2Fconsole%23first', '', '#second')).toBe('/console#first');
+  });
+
+  it.each(['/studio/../other', '/studio/%2e%2e/other', '/studio//other', '/studio/api-studio/health'])(
+    'falls back to Console for invalid target %s',
+    (path) => expect(loginReturnPath('?redirect=' + encodeURIComponent(path), '/studio')).toBe('/console')
+  );
+
   it('does not wrap a login page in another login redirect', () => {
     expect(loginPath('/login?redirect=%2Fconsole')).toBe('/login');
     expect(loginPath('/LOGIN/')).toBe('/login');

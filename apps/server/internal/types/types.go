@@ -191,7 +191,8 @@ type Oauth2ConfigResp struct {
 }
 
 type Oauth2ConnectReq struct {
-	Address string `json:"address"`
+	Address  string `json:"address"`
+	Redirect string `json:"redirect,optional"`
 }
 
 type Oauth2ConnectResp struct {

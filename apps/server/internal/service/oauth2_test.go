@@ -65,6 +65,7 @@ func TestOAuth2AuthorizationCallbackAndDisconnect(t *testing.T) {
 	defer idp.Close()
 
 	cfg := config.Config{}
+	cfg.BasePath = "/studio"
 	cfg.Auth.TokenName = "studio_token"
 	cfg.Auth.TokenSecret = "studio-oauth2-test-secret"
 	cfg.Auth.EncryptPassphrase = "0123456789abcdef"
@@ -111,7 +112,8 @@ func TestOAuth2AuthorizationCallbackAndDisconnect(t *testing.T) {
 	var connectError error
 	connectRecorder := runWithReservedHTTPContext(connectRequest, func(ctx context.Context) {
 		connectResponse, connectError = newOauth2Service(ctx, serviceContext, dependencies).Connect(&types.Oauth2ConnectReq{
-			Address: "graphd.example.test:9669",
+			Address:  "graphd.example.test:9669",
+			Redirect: "/studio/console?q=a%2Bb#row",
 		})
 	})
 	require.NoError(t, connectError)
@@ -143,7 +145,7 @@ func TestOAuth2AuthorizationCallbackAndDisconnect(t *testing.T) {
 	})
 	require.NoError(t, callbackError)
 	require.Equal(t, http.StatusFound, callbackRecorder.Code)
-	require.Equal(t, "/", callbackRecorder.Header().Get("Location"))
+	require.Equal(t, "/studio/console?q=a%2Bb#row", callbackRecorder.Header().Get("Location"))
 	require.NotNil(t, storedClient)
 	require.Equal(t, "oauth2-client-test", storedClient.ID)
 	require.Equal(t, "authorization_code", tokenRequest.Get("grant_type"))

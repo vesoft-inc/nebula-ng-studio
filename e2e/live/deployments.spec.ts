@@ -64,7 +64,11 @@ interface StoredSnapshot {
 test.describe('Studio Server and Graphd', () => {
   test.skip(!(web && address && username && password), 'Studio deployment and Graphd credentials required');
   test('signs in, reads the server version, opens Schema and disconnects', async ({ page }) => {
-    await webLogin(page);
+    const target = studioUrl('/console?view=table#history');
+    const graphd = new URL('http://' + address);
+    await page.goto(target);
+    await signIn(page, username!, password!, graphd.hostname, graphd.port);
+    await expect(page).toHaveURL(target);
     await runQuery(page, 'SHOW VERSION');
     await expect(page.getByRole('cell', { name: /\d+\.\d+/ }).first()).toBeVisible();
     await page.getByRole('tab', { name: 'Schema', exact: true }).click();

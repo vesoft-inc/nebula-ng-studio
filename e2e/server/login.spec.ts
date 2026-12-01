@@ -33,3 +33,30 @@ test('serves the production assets and renders the login form', async ({ page, b
   await expect(page.locator('input[name=address]')).toBeVisible();
   await expect(page.locator('input[name=password]')).toBeVisible();
 });
+
+test('sends a guest deep link to local login with its query and fragment', async ({ page, baseURL }) => {
+  const target = new URL('console?view=table#history', baseURL);
+  await page.goto(target.href);
+  const login = new URL(page.url());
+  expect(login.pathname).toBe(new URL('login', baseURL).pathname);
+  expect(login.searchParams.get('redirect')).toBe(target.pathname + target.search);
+  expect(login.hash).toBe(target.hash);
+  await expect(page.locator('input[name=password]')).toBeVisible();
+});
+
+test('passes the complete deep link into the OAuth2 login flow', async ({ page, baseURL }) => {
+  const target = new URL('explorer/snapshots/item?mode=test#node', baseURL);
+  await page.route('**/api-studio/db/oauth2-config', (route) =>
+    route.fulfill({ json: { code: 0, data: { enabled: true } } })
+  );
+  await page.route('**/api-studio/db/oauth2-connect', (route) => route.fulfill({ json: { code: 0, data: {} } }));
+  await page.goto(target.href);
+  await page.getByRole('checkbox').check();
+  await page.locator('input[name=address]').fill('graphd.local');
+  const connect = page.waitForRequest('**/api-studio/db/oauth2-connect');
+  await page.locator('button[type=submit]').click();
+  expect((await connect).postDataJSON()).toEqual({
+    address: 'graphd.local:9669',
+    redirect: target.pathname + target.search + target.hash,
+  });
+});

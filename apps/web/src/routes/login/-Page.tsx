@@ -41,16 +41,14 @@ export default observer(function Login() {
         port: window.APP_CONFIG?.defaultPort?.trim() || '9669',
       }}
       onSubmit={async (data, { sso }) => {
+        const basename = window.APP_CONFIG?.basePath;
+        const href = toBrowserPath(loginReturnPath(searchStr, basename, window.location.hash), basename);
         if (sso) {
-          await commonStore.oauth2Login(data);
+          await commonStore.oauth2Login(data, href);
           return;
         }
         const success = await commonStore.login(data);
-        if (success)
-          navigate({
-            href: toBrowserPath(loginReturnPath(searchStr, window.APP_CONFIG?.basePath), window.APP_CONFIG?.basePath),
-            replace: true,
-          });
+        if (success) navigate({ href, replace: true });
       }}
     />
   );

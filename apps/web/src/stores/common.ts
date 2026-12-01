@@ -93,11 +93,11 @@ export class CommonStore {
     return this.getUserInfo();
   };
 
-  oauth2Login = async (payload: { address: string; port: string }) => {
+  oauth2Login = async (payload: { address: string; port: string }, redirect?: string) => {
     this.invalidateSession();
     const revision = this.sessionRevision;
     const address = payload.address.trim().replace(/^https?:\/\//, '');
-    const { code, data } = await oauth2Connect({ address: `${address}:${+payload.port}` });
+    const { code, data } = await oauth2Connect({ address: `${address}:${+payload.port}`, redirect });
     if (revision === this.sessionRevision && code === 0 && data?.redirect) {
       window.location.href = data.redirect;
       return true;

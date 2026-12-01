@@ -11,7 +11,8 @@ type (
 		DefaultSchema string `json:"defaultSchema,optional"`
 	}
 	Oauth2ConnectReq {
-		Address string `json:"address"`
+		Address  string `json:"address"`
+		Redirect string `json:"redirect,optional"`
 	}
 	Oauth2ConnectResp {
 		AuthURL  string `json:"redirect"`

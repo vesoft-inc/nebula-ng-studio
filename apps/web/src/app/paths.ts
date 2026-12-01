@@ -38,9 +38,24 @@ export function loginPath(returnTo?: string): string {
   return `${routePaths.login}?redirect=${encodeURIComponent(returnTo)}`;
 }
 
-export function loginReturnPath(search: string, basename?: string): string {
-  const path = toAppPath(new URLSearchParams(search).get('redirect') || routePaths.console, basename);
-  return /^\/login\/?(?:[?#]|$)/i.test(path) ? routePaths.console : path;
+export function loginReturnPath(search: string, basename?: string, inheritedHash = ''): string {
+  const target = new URLSearchParams(search).get('redirect');
+  if (!target) return routePaths.console;
+  const path = toAppPath(target, basename);
+  // A server redirect receives the path and query. The browser carries the original fragment to Login.
+  try {
+    const pathname = decodeURIComponent(path.split(/[?#]/, 1)[0]);
+    if (
+      pathname.includes('//') ||
+      /[\\\t\r\n]/.test(pathname) ||
+      pathname.split('/').some((part) => part === '.' || part === '..') ||
+      /^\/(?:login\/?$|api-)/i.test(pathname)
+    )
+      return routePaths.console;
+  } catch {
+    return routePaths.console;
+  }
+  return inheritedHash && !path.includes('#') ? path + inheritedHash : path;
 }
 
 export function toBrowserPath(path: string, basename?: string): string {
