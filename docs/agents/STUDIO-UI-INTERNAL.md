@@ -15,6 +15,8 @@
 
 `selectItem()` changes the selection. Live panels call `commitNodeChanges()` or `commitEdgeChanges()` on change. Dialogs commit on confirmation. `useLayoutPersistence` owns autosave subscriptions, timers, and the final save on unmount. The service owns the write queue.
 
+Console CSV downloads keep the query column order and UTF-8 BOM. Headers and serialized cells use the same CSV quoting, including commas, embedded quotes and line breaks.
+
 GUI Console sends a positive query deadline in milliseconds through `X-Request-Timeout`. Its `/gql` body contains only `gql`. Axios uses the host transport timeout. Web sends the query deadline in the Studio Server request body.
 
 ## Snapshots and runtime

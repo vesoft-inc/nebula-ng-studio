@@ -86,6 +86,35 @@ test('opens query plans, shows warnings and exports the profiled result', async 
   expect(api.consoleRequests).toEqual([explain, profile]);
 });
 
+test('exports literal column names and a 64-bit result from a JSON response with a charset', async ({
+  page,
+  api,
+}, testInfo) => {
+  const header = '备注"行\n末';
+  api.query = async (gql) =>
+    gql.endsWith('RETURN 42') ? table([{ 'Gross, USD': 'INT64_VALUE', [header]: null }]) : undefined;
+  await page.route('**/api-studio/nebula/console/execGql', async (route) => {
+    const result = await api.respond(route.request());
+    if (!result) return route.fallback();
+    await route.fulfill({
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify(result.body).replace('"INT64_VALUE"', '9223372036854775807'),
+    });
+  });
+  await page.goto('/studio/console');
+  await runQuery(page, 'RETURN 42');
+  await expect(page.getByRole('cell', { name: '9223372036854775807', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Export', exact: true }).first().click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByText('Export as CSV', { exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('result.csv');
+  const file = testInfo.outputPath('result.csv');
+  await download.saveAs(file);
+  expect(await readFile(file, 'utf8')).toBe('\uFEFF"Gross, USD","备注""行\n末"\n"9223372036854775807","null"');
+});
+
 test('login retries return to the protected deep link and logout protects browser history', async ({ page, api }) => {
   api.user = null;
   let attempts = 0;

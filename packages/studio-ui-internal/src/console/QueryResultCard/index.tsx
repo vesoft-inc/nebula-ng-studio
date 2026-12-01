@@ -249,40 +249,19 @@ function OutputBox({ result }: { result: ConsoleResult<GraphDataTable> }) {
     setIsCollapsed((prev) => !prev);
   }, []);
 
-  const handleExpotCsv = () => {
+  const handleExportCsv = () => {
     if (!result.data) {
       return;
     }
-    let url = '#';
     const { headers = [], tables = [] } = result.data;
-    const data = tables
-      .map((item) => {
-        const obj = (headers || []).reduce(
-          (acc, key) => {
-            acc[key] = JSONBig.stringify(transformNebulaResult(item[key]));
-            return acc;
-          },
-          {} as Record<string, string>
-        );
-        return obj;
-      })
-      .map((item) => headers.map((header) => item[header]))
-      .map((row) =>
-        // HACK: waiting for use case if there need to check int or string
-        row.map((value) => `"${value.toString().replace(/"/g, '""')}"`).join(',')
-      );
-    const csv = [headers, ...data].join('\n');
-    const _utf = '\uFEFF';
-    if (window.Blob && window.URL) {
-      const csvBlob = new Blob([_utf + csv], {
-        type: 'text/csv',
-      });
-      url = URL.createObjectURL(csvBlob);
-    }
-    url = 'data:attachment/csv;charset=utf-8,' + _utf + encodeURIComponent(csv);
+    const csvRow = (cells: string[]) => cells.map((cell) => '"' + cell.replaceAll('"', '""') + '"').join(',');
+    const rows = tables.map((item) =>
+      csvRow(headers.map((key) => JSONBig.stringify(transformNebulaResult(item[key])) ?? ''))
+    );
+    const csv = [csvRow(headers), ...rows].join('\n');
     const link = document.createElement('a');
-    link.href = url;
-    link.download = `result.csv`;
+    link.href = 'data:attachment/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + csv);
+    link.download = 'result.csv';
     link.click();
   };
 
@@ -669,7 +648,7 @@ function OutputBox({ result }: { result: ConsoleResult<GraphDataTable> }) {
                         {
                           key: 'csv',
                           label: <Typography fontSize={12}>{t('exportAsCsv', { ns: 'console' })}</Typography>,
-                          onClick: handleExpotCsv,
+                          onClick: handleExportCsv,
                         },
                         {
                           key: 'json',
