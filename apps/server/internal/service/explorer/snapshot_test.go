@@ -130,3 +130,39 @@ func TestSnapshotServiceListFiltersLegacySnapshotLookup(t *testing.T) {
 	require.Zero(t, result.Total)
 	require.Empty(t, result.Items)
 }
+
+func TestSnapshotListMatchesLiteralNameSubstrings(t *testing.T) {
+	serviceContext := newExplorerServiceContext(t)
+	alice := NewSnapshotService(contextWithUser("alice"), serviceContext)
+	bob := NewSnapshotService(contextWithUser("bob"), serviceContext)
+	add := func(user *SnapshotService, name, graph string) {
+		t.Helper()
+		_, err := user.Add(&types.AddSnapshotParams{Name: name, Graph: graph, SchemaPath: "/demo"})
+		require.NoError(t, err)
+	}
+	for _, name := range []string{"Q1 20%_! done", "Q2 20%_! done", "Q3 2000! done", "other"} {
+		add(alice, name, "sales")
+	}
+	add(alice, "Q4 20%_! done", "archive")
+	add(bob, "Q5 20%_! done", "sales")
+
+	for _, term := range []string{"20%_!", "%", "_", "!"} {
+		filter, err := json.Marshal(map[string]string{"name": term, "graph": "sales", "schema_path": "/demo"})
+		require.NoError(t, err)
+		total := 2
+		if term == "!" {
+			total = 3
+		}
+		request := &types.GetSnapshotsParams{Page: 1, PageSize: 1, Filter: string(filter)}
+		result, err := alice.List(request)
+		require.NoError(t, err)
+		require.Equal(t, total, result.Total, term)
+		require.Len(t, result.Items, 1)
+		require.Contains(t, result.Items[0].Name, term)
+		request.Page = total + 1
+		result, err = alice.List(request)
+		require.NoError(t, err)
+		require.Equal(t, total, result.Total)
+		require.Empty(t, result.Items)
+	}
+}

@@ -68,7 +68,7 @@ service studio-api {
 	prefix: /api-studio/explorer
 )
 service studio-api {
-	@doc "List snapshots for the signed-in Graphd address and username. The optional JSON filter accepts the string fields id, name, graph and schema_path."
+	@doc "List snapshots for the signed-in Graphd address and username. The optional JSON filter accepts the string fields id, name, graph and schema_path. Name matches a literal substring."
 	@handler GetSnapshots
 	get /snapshots (GetSnapshotsParams) returns (GetSnapshotsResult)
 

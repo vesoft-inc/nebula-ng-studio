@@ -130,7 +130,7 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(
 		[]rest.Route{
 			{
-				// Get Snapshots
+				// List snapshots for the signed-in Graphd address and username. The optional JSON filter accepts the string fields id, name, graph and schema_path. Name matches a literal substring.
 				Method:  http.MethodGet,
 				Path:    "/snapshots",
 				Handler: explorersnapshot.GetSnapshotsHandler(serverCtx),

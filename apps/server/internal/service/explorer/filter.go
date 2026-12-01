@@ -21,6 +21,8 @@ var globalConfigListFields = map[string]listFilterField{
 	"value": {column: "value"},
 }
 
+var likeLiteral = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
 var snapshotListFields = map[string]listFilterField{
 	"id":          {column: "id"},
 	"name":        {column: "name", contains: true},
@@ -52,7 +54,10 @@ func parseListFilter(raw string, allowedFields map[string]listFilterField) ([]cl
 		}
 		column := clause.Column{Name: field.column}
 		if field.contains {
-			filters = append(filters, clause.Like{Column: column, Value: "%" + *value + "%"})
+			filters = append(filters, clause.Expr{
+				SQL:  "? LIKE ? ESCAPE '!'",
+				Vars: []any{column, "%" + likeLiteral.Replace(*value) + "%"},
+			})
 		} else {
 			filters = append(filters, clause.Eq{Column: column, Value: *value})
 		}
