@@ -3,7 +3,8 @@ import { JSONBig } from '../graph/json.js';
 
 /** Decode response bodies while preserving large integers and the server error envelope. */
 export function parseResponseBody(data: string, contentType: unknown, status?: number): unknown {
-  if (contentType !== 'application/json') {
+  const mediaType = typeof contentType === 'string' ? contentType.split(';', 1)[0].trim().toLowerCase() : '';
+  if (mediaType !== 'application/json') {
     if (status !== undefined && status >= 200 && status < 300) {
       return { code: 0, data };
     }

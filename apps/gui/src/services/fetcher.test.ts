@@ -13,12 +13,12 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-function respond(body: object) {
+function respond(body: object, contentType = 'application/json') {
   fetcher.defaults.adapter = async (config) => ({
     config,
     status: 200,
     statusText: 'OK',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': contentType },
     data: JSON.stringify(body),
   });
 }
@@ -45,7 +45,7 @@ it('adapts an encoded REST query result to the Console result contract', async (
       queryStats: { numAffectedEdges: 0, numAffectedNodes: 0 },
     },
   };
-  respond({ code: 0, data: JSON.stringify(result) });
+  respond({ code: 0, data: JSON.stringify(result) }, 'application/json; charset=utf-8');
   const response = await guiConsoleServices.execute('RETURN 1');
   expect(response).toMatchObject({ code: 0, data: { headers: ['n'], tables: [{ n: 1 }], summary: { rowsCount: 1 } } });
 });
@@ -93,4 +93,10 @@ it.each([120000, 0, undefined])('uses only the GUI deadline header for queryTime
   } finally {
     fetcher.defaults.timeout = originalTimeout;
   }
+});
+
+it('preserves integer precision inside legacy JSON strings', async () => {
+  respond({ code: 0, data: '{"id":9223372036854775807}' }, 'application/json; charset=UTF-8');
+  const { data } = await fetcher.get('/gql');
+  expect(data.id.toString()).toBe('9223372036854775807');
 });

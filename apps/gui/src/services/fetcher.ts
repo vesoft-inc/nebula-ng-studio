@@ -44,7 +44,7 @@ fetcher.interceptors.response.use(
   (response) => {
     signalDisposers.get(response.config)?.();
     if (response.data.code !== undefined && typeof response.data.data === 'string') {
-      response.data = JSON.parse(response.data.data);
+      response.data = parseResponseBody(response.data.data, 'application/json');
     }
     return response;
   },

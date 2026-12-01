@@ -9,6 +9,8 @@
 | `/browser`   | `LocalStorageUtil`                                                  | Browser           |
 | `/crypto`    | Existing credential encryption protocol                             | Web Crypto/Base64 |
 
+`parseResponseBody` reads `application/json` case-insensitively, accepts media type parameters such as `charset=utf-8`, and preserves large integers. GUI applies the same decoder to legacy string-wrapped JSON results.
+
 Import each capability from its listed entry.
 
 `parsePropertyDataType` returns plain `PropertyTypeDefinition`, without editor IDs, styles, or clone methods. `GQLResultPlanInfo` excludes display groups and time percentages; internal `PlanNodeData` owns those fields.
