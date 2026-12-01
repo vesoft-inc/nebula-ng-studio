@@ -191,16 +191,11 @@ func (c *Config) Complete() error {
 			return fmt.Errorf("resolve sqlite database path: %w", err)
 		}
 
-		if _, err := os.Stat(abs); os.IsNotExist(err) {
-			if _, err := os.Stat(filepath.Dir(abs)); os.IsNotExist(err) {
-				if err := os.MkdirAll(filepath.Dir(abs), os.ModePerm); err != nil {
-					return fmt.Errorf("create sqlite database directory: %w", err)
-				}
-			}
-			if err := os.WriteFile(abs, []byte(""), os.ModePerm); err != nil {
-				return fmt.Errorf("create sqlite database file: %w", err)
-			}
+		c.Database.SqliteFilePath = abs
+		if err := os.MkdirAll(filepath.Dir(abs), os.ModePerm); err != nil {
+			return fmt.Errorf("create sqlite database directory: %w", err)
 		}
+		// The SQLite driver creates the file when it opens the connection.
 	}
 	return nil
 }
