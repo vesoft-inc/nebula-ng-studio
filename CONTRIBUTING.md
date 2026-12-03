@@ -2,13 +2,17 @@
 
 Thank you for contributing to NebulaGraph Studio.
 
+## Repository guidance
+
+Read [AGENTS.md](AGENTS.md) for repository-wide rules and task-specific guides. Shared package contracts and lessons are maintained in [docs/agents](docs/agents).
+
 ## Tech stack
 
 - [Turborepo](https://turbo.build/repo/docs) for managing multiple packages
 - [React](https://reactjs.org/) for building user interfaces
 - [TypeScript](https://www.typescriptlang.org/) for static type checking
 - [MUI](https://mui.com/) for UI components
-- [React Router](https://reactrouter.com/) for routing
+- TanStack Router file routes for Web/GUI (see [Web routes](apps/web/src/routes) and [GUI routes](apps/gui/src/routes))
 - [MobX](https://mobx.js.org/) for state management
 - [Emotion](https://emotion.sh/) for styling
 - [Tailwind CSS](https://tailwindcss.com/) for utility-first styling
@@ -56,7 +60,7 @@ pnpm test
 go -C apps/server test ./...
 ```
 
-All Node workspaces use the root `pnpm-lock.yaml`; package-local npm lockfiles are not used. The ordinary test suites and public CI do not require an external database.
+All Node workspaces use the root `pnpm-lock.yaml`; package-local npm lockfiles are not used. The ordinary test suites and public CI do not require an external database. The root `pnpm test` runs one workspace at a time with up to two Vitest workers. To run a single workspace, use a package filter such as `pnpm --filter nebula-studio test`.
 
 ## Builds
 
@@ -83,7 +87,7 @@ STUDIO_INTEGRATION_GRAPHD_PASSWORD='<password>' \
 pnpm test:integration:graphd
 ```
 
-The profile validates login/session creation, user info, Query, Schema, Explorer Graphd and Snapshot API access, logout, and rejection of the old session. Missing variables fail the explicit profile instead of silently skipping it.
+Use the Studio Server origin as `STUDIO_INTEGRATION_BASE_URL` for this command. Its API stays under `/api-studio` when Web is deployed under a prefix. Every invocation checks live login and session handling, user info, Query, Schema, Explorer Graphd and Snapshot API access, and logout. Missing variables fail this profile.
 
 ## Server API generation
 

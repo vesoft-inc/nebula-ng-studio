@@ -71,6 +71,12 @@ jobs:
       - name: Lint repository
         run: pnpm lint
 
+      - name: Check shared package source boundaries
+        run: |
+          pnpm --filter @vesoft-inc/studio-core check:boundaries
+          pnpm --filter @vesoft-inc/studio-ui-internal check:boundaries
+          pnpm --filter @vesoft-inc/studio-ui check:boundaries
+
       - name: Typecheck workspaces
         run: pnpm -r --if-present lint:types
 
@@ -104,25 +110,14 @@ jobs:
         run: |
           pnpm build
           pnpm build:gui
+          pnpm build:studio-ui
 
-      - name: Smoke test the workspace apps
+      - name: Check built shared package exports
         run: |
-          pnpm --dir apps/gui preview --host 127.0.0.1 --port 4173 &
-          preview_pid=$!
-          trap 'kill "${preview_pid}" || true' EXIT
-          for attempt in {1..20}; do
-            if curl --fail --silent http://127.0.0.1:4173/ui/console >/dev/null; then
-              break
-            fi
-            if [ "${attempt}" -eq 20 ]; then
-              exit 1
-            fi
-            sleep 1
-          done
-          curl --fail --silent http://127.0.0.1:4173/ >/dev/null
-          kill "${preview_pid}"
-          wait "${preview_pid}" || true
-          trap - EXIT
+          pnpm --filter @vesoft-inc/studio-core check:boundaries --dist
+          pnpm --filter @vesoft-inc/studio-ui-internal check:boundaries --dist
+          pnpm --filter @vesoft-inc/studio-ui check:boundaries --dist
+          pnpm --filter @vesoft-inc/studio-ui check:api
 
       - name: Reject tracked build drift
         run: git diff --exit-code

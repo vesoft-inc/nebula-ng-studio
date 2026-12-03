@@ -1,17 +1,18 @@
 {
   "name": "nebula-studio",
-  "version": "5.3.2",
+  "version": "5.4.0-rc.1",
   "description": "nebula-graph-studio",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "NODE_ENV=development vite",
-    "build": "NODE_ENV=production tsc && NODE_ENV=production vite build && pnpm copy:server",
+    "build": "pnpm routes:generate && NODE_ENV=production tsc && NODE_ENV=production vite build && pnpm copy:server",
     "copy:server": "node -e \"const fs=require('node:fs');if(!fs.existsSync('dist/index.html'))throw new Error('Studio dist is missing');fs.rmSync('../server/assets/public',{recursive:true,force:true});fs.cpSync('dist','../server/assets/public',{recursive:true})\"",
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint \"src/**/*.{ts,tsx,js,jsx}\"",
-    "lint:types": "tsc -b --noEmit"
+    "lint:types": "pnpm routes:generate && tsc -b --noEmit",
+    "routes:generate": "node scripts/generate-routes.mjs"
   },
   "dependencies": {
     "@antv/graphlib": "^2.0.3",
@@ -29,8 +30,8 @@
     "@mui/x-date-pickers": "^7.17.0",
     "@vesoft-inc/force-graph": "workspace:*",
     "@vesoft-inc/icons": "^2.3.0",
-    "@vesoft-inc/ui-components": "workspace:*",
-    "@vesoft-inc/utils": "workspace:*",
+    "@vesoft-inc/studio-ui-internal": "workspace:*",
+    "@vesoft-inc/studio-core": "workspace:*",
     "@xyflow/react": "^12.6.4",
     "bezier-js": "^6.1.4",
     "bignumber.js": "^9.1.2",
@@ -55,12 +56,14 @@
     "react-hook-form": "7.55.0",
     "react-hook-form-mui": "^7.6.1",
     "react-i18next": "^14.0.5",
-    "react-router-dom": "6.28.1",
     "react-syntax-highlighter": "^15.6.1",
     "react-transition-group": "^4.4.5",
     "react-window": "^1.8.10",
     "uuid": "^8.3.2",
-    "zod": "^4.0.14"
+    "zod": "^4.0.14",
+    "axios": "^1.6.7",
+    "@tanstack/react-router": "1.170.46",
+    "@vesoft-inc/studio-ui": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
@@ -85,6 +88,8 @@
     "jsdom": "^25.0.1",
     "vite": "^5.2.6",
     "vite-plugin-ejs": "^1.7.0",
-    "vitest": "^2.1.9"
+    "vitest": "^2.1.9",
+    "@tanstack/router-plugin": "1.168.48",
+    "@tanstack/router-generator": "1.167.46"
   }
 }

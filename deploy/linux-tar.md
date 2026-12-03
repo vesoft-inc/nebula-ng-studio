@@ -28,7 +28,7 @@ cd nebula-studio-<version>
 
 ## Configure
 
-Review `etc/config.yaml` before starting Studio. Set stable authentication secrets when login sessions must survive a restart, and ensure Graphd is reachable from the Server host.
+Review `etc/config.yaml` before starting Studio and ensure Graphd is reachable from the Server host. Set fixed secrets or a custom JWT issuer if the deployment requires them. [Authentication settings](../apps/server/etc/README.md#authentication-settings)
 
 To prefill the Graphd address on the login page, set `STUDIO_GRAPHD_DEFAULT_HOST` and `STUDIO_GRAPHD_DEFAULT_PORT` in the Server process environment. The bundled YAML expands these variables; a custom YAML file needs the same placeholders. Literal YAML values remain unchanged.
 
@@ -68,7 +68,7 @@ For troubleshooting, run the Server directly in the foreground:
 ## Upgrade
 
 1. Stop Studio in the current directory and back up its configuration and database. For SQLite, preserve the configured database file and any `-wal` and `-shm` companions after the process has stopped (`data/studio.db` by default). Back up MySQL separately.
-2. Verify and extract the new archive into a separate directory. Review its `etc/config.yaml` and carry over your settings. For the default SQLite path, create `data/` in the new directory and restore the backed-up database files there. Check external paths and custom relative SQLite paths against the new directory. Do not copy the old binary, assets, scripts, PID files, or logs.
+2. Verify and extract the new archive into a separate directory. Review its `etc/config.yaml` and carry over your settings. For the default SQLite path, create `data/` in the new directory and restore the backed-up database files there. Check external paths and custom relative SQLite paths against the new directory. When upgrading an affected release, rotate the signing secret before starting Studio. [Authentication settings and rotation](../apps/server/etc/README.md#authentication-settings)
 3. Update any service path or symlink that points to the old directory. Start Studio from the new directory, check its version, and verify both health endpoints:
 
 ```bash

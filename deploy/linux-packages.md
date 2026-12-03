@@ -35,21 +35,23 @@ sudo systemctl enable nebula-studio.service  # optional: start during boot
 
 ## Files and configuration
 
-| Content                      | Location                           |
-| ---------------------------- | ---------------------------------- |
-| Application                  | `/usr/lib/nebula-studio`           |
-| Configuration                | `/etc/nebula-studio/config.yaml`   |
-| Optional environment         | `/etc/nebula-studio/studio.env`    |
-| SQLite database              | `/var/lib/nebula-studio/studio.db` |
-| Application logs             | `/var/log/nebula-studio`           |
+| Content              | Location                           |
+| -------------------- | ---------------------------------- |
+| Application          | `/usr/lib/nebula-studio`           |
+| Configuration        | `/etc/nebula-studio/config.yaml`   |
+| Optional environment | `/etc/nebula-studio/studio.env`    |
+| SQLite database      | `/var/lib/nebula-studio/studio.db` |
+| Application logs     | `/var/log/nebula-studio`           |
 
-The package manager protects `config.yaml` during upgrades. For stable login sessions, set `STUDIO_TOKEN_SECRET` and `STUDIO_ENCRYPT_PASSPHRASE` in `studio.env`, make it readable only by root, and restart Studio.
+The package manager protects `config.yaml` during upgrades. To configure fixed secrets, set `STUDIO_TOKEN_SECRET` and `STUDIO_ENCRYPT_PASSPHRASE` in `studio.env`, restrict it to root, and restart Studio. Set `STUDIO_TOKEN_ISSUER` there if the deployment uses a custom issuer.
 
 To prefill the Graphd address on the login page, set `STUDIO_GRAPHD_DEFAULT_HOST` and `STUDIO_GRAPHD_DEFAULT_PORT` in `studio.env` and restart Studio. The packaged YAML expands these variables. If you replace their YAML entries with literal values, the environment variables no longer affect those entries.
 
 ## Upgrade and remove
 
 Back up the database before upgrading. Installing a newer package stops Studio and leaves it stopped afterward; its enabled or masked state is preserved.
+
+When upgrading an affected release, set the rotated signing secret in `studio.env` before starting Studio. [Authentication settings and rotation](../apps/server/etc/README.md#authentication-settings)
 
 ```bash
 sudo systemctl start nebula-studio.service

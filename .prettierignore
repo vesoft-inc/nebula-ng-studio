@@ -1,9 +1,13 @@
 pnpm-lock.yaml
 .turbo
+/test-results/
 apps/web/index.html
 **/*.md
 **/*.mdx
 docs/local/**
 **/dist/**
+**/.temp/**
+**/.types/**
 apps/server/assets/public/**
-packages/utils/types/**
+
+**/routeTree.gen.ts

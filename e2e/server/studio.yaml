@@ -1,0 +1,10 @@
+Name: studio-browser-test
+Host: 127.0.0.1
+Port: ${STUDIO_E2E_PORT}
+BasePath: '${STUDIO_E2E_BASE_PATH}'
+Log: { Mode: console }
+DevServer: { Enabled: false }
+Assets: { Gzip: true }
+Auth: { TokenName: studio_token, TokenMaxAge: 3600, LogoutRedirectUrl: logout.example.test }
+Database: { Enable: false, Dialect: mysql }
+Nebula: {}

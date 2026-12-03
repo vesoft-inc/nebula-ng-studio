@@ -9,11 +9,74 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/require"
 	"github.com/vesoft-inc/nebula-ng-studio/apps/server/internal/config"
 	"github.com/vesoft-inc/nebula-ng-studio/apps/server/internal/svc"
 	"github.com/vesoft-inc/nebula-ng-studio/apps/server/pkg/oauth2auth"
+	"github.com/zeromicro/go-zero/rest"
 )
+
+func TestStudioTokenIssuerAndSignaturePolicy(t *testing.T) {
+	cfg := &config.Config{Auth: config.Auth{
+		TokenIssuer:       "studio-tests",
+		TokenSecret:       "test-signing-key",
+		EncryptPassphrase: "0123456789abcdef",
+		TokenMaxAge:       3600,
+	}}
+	user := &AuthData{Username: "alice"}
+	signed, err := CreateToken(user, cfg)
+	require.NoError(t, err)
+
+	var claims authClaims
+	_, _, err = jwt.NewParser().ParseUnverified(signed, &claims)
+	require.NoError(t, err)
+	require.Equal(t, cfg.Auth.TokenIssuer, claims.Issuer)
+	decoded, err := Decode(signed, cfg.Auth)
+	require.NoError(t, err)
+	require.Equal(t, user, decoded)
+
+	tests := []struct {
+		name      string
+		issuer    string
+		method    jwt.SigningMethod
+		key       string
+		expiresAt time.Time
+	}{
+		{
+			name: "missing issuer", method: jwt.SigningMethodHS256,
+			key: cfg.Auth.TokenSecret, expiresAt: claims.ExpiresAt.Time,
+		},
+		{
+			name: "different issuer", issuer: "other-studio", method: jwt.SigningMethodHS256,
+			key: cfg.Auth.TokenSecret, expiresAt: claims.ExpiresAt.Time,
+		},
+		{
+			name: "different signing method", issuer: claims.Issuer, method: jwt.SigningMethodHS512,
+			key: cfg.Auth.TokenSecret, expiresAt: claims.ExpiresAt.Time,
+		},
+		{
+			name: "different signing key", issuer: claims.Issuer, method: jwt.SigningMethodHS256,
+			key: "different-test-key", expiresAt: claims.ExpiresAt.Time,
+		},
+		{
+			name: "expired", issuer: claims.Issuer, method: jwt.SigningMethodHS256,
+			key: cfg.Auth.TokenSecret, expiresAt: time.Now().Add(-time.Minute),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			candidate := claims
+			candidate.Issuer = tt.issuer
+			candidate.ExpiresAt = jwt.NewNumericDate(tt.expiresAt)
+			signed, err := jwt.NewWithClaims(tt.method, candidate).SignedString([]byte(tt.key))
+			require.NoError(t, err)
+			decoded, err := Decode(signed, cfg.Auth)
+			require.Error(t, err)
+			require.Nil(t, decoded)
+		})
+	}
+}
 
 func TestRefreshOAuth2TokenAllowsValidAccessTokenWithoutRefreshToken(t *testing.T) {
 	cfg := &config.Config{}
@@ -181,7 +244,7 @@ func TestSetRefreshedOAuth2AuthCookieClearsAccessToken(t *testing.T) {
 	cookies := recorder.Result().Cookies()
 	require.Len(t, cookies, 1)
 	require.Equal(t, cfg.Auth.TokenName, cookies[0].Name)
-	decoded, err := Decode(cookies[0].Value, cfg.Auth.TokenSecret, cfg.Auth.EncryptPassphrase)
+	decoded, err := Decode(cookies[0].Value, cfg.Auth)
 	require.NoError(t, err)
 	require.Equal(t, "alice", decoded.Username)
 	require.Equal(t, "client-1", decoded.ClientID)
@@ -321,4 +384,35 @@ type errRefreshNotReported struct{}
 
 func (errRefreshNotReported) Error() string {
 	return "refresh was not reported"
+}
+
+func TestInjectedPublicRoutesAreExactAndLocal(t *testing.T) {
+	cfg := config.Config{Auth: config.Auth{TokenName: "studio_token"}}
+	svcCtx := svc.NewServiceContext(cfg, nil)
+	extra := []rest.Route{
+		{Method: http.MethodPost, Path: "/extra/login"},
+	}
+	injected := AuthMiddlewareWithCtx(svcCtx, extra...)
+	// Authentication keeps its own snapshot of the supplied route metadata.
+	extra[0].Path = "/extra/changed"
+	plain := AuthMiddlewareWithCtx(svcCtx)
+	for _, test := range []struct {
+		name, method, path string
+		middleware         rest.Middleware
+		wantStatus         int
+	}{
+		{"public", http.MethodPost, "/extra/login", injected, http.StatusNoContent},
+		{"wrong method", http.MethodGet, "/extra/login", injected, http.StatusUnauthorized},
+		{"child path", http.MethodPost, "/extra/login/child", injected, http.StatusUnauthorized},
+		{"protected", http.MethodPost, "/extra/private", injected, http.StatusUnauthorized},
+		{"other instance", http.MethodPost, "/extra/login", plain, http.StatusUnauthorized},
+		{"changed input", http.MethodPost, "/extra/changed", injected, http.StatusUnauthorized},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			next := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
+			test.middleware(next)(response, httptest.NewRequest(test.method, test.path, nil))
+			require.Equal(t, test.wantStatus, response.Code)
+		})
+	}
 }

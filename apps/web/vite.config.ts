@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react-swc';
+import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import { ViteEjsPlugin } from 'vite-plugin-ejs';
 
 const proxyHost = '127.0.0.1:7001';
@@ -31,8 +32,10 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, brandEnv);
 
   return {
+    base: './',
     envPrefix: ['STUDIO_BRAND_', 'STUDIO_DEFAULT_LANGUAGE'],
     plugins: [
+      tanstackRouter({ target: 'react', autoCodeSplitting: true }),
       react(),
       ViteEjsPlugin(() => {
         return {
@@ -55,11 +58,19 @@ export default defineConfig(({ mode }) => {
       },
     },
     resolve: {
-      alias: {
-        '@studio': path.join(__dirname, './src/'),
-        '@gui': path.join(__dirname, '../gui/src/'),
-        '@public': path.join(__dirname, './public/'),
-      },
+      conditions: process.env.STUDIO_UI_INTERNAL_DIST ? [] : ['source'],
+      alias: [
+        ...(!process.env.STUDIO_UI_INTERNAL_DIST
+          ? [
+              {
+                find: /^@vesoft-inc\/studio-ui\/adapters\/studio-server$/,
+                replacement: path.resolve(__dirname, '../../packages/studio-ui/src/adapters/studio-server/index.ts'),
+              },
+            ]
+          : []),
+        { find: '@studio', replacement: path.join(__dirname, './src/') },
+        { find: '@public', replacement: path.join(__dirname, './public/') },
+      ],
       extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json'],
     },
     css: {

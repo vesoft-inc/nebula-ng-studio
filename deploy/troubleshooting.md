@@ -26,6 +26,8 @@ By default, the entrypoint initializes `/app/data` and `/app/logs` as root, then
 
 If startup reports `Studio entrypoint:`, check that the mount is writable and permits ownership changes. Read-only mounts, NFS root-squash, and host security policies can block initialization. With a non-root `--user` or Compose `user:` override, automatic repair is skipped; both directories and any existing database files must already be accessible to that UID/GID. Custom database paths and symlink targets outside the initialized directories require their own permissions. Back up the database before changing ownership or mount layout.
 
+For a custom SQLite filename containing URI characters such as `#`, `?` or `%`, older versions could open a different file. Before upgrading, identify the database file held open by the running Studio process (for example with `lsof`). Stop Studio, back up that database and any journal companions, and verify that a copy at the configured path contains the expected snapshots and sketches before switching over.
+
 ## OAuth2 login does not start or never returns
 
 Configure the provider endpoints, client credentials, and a public redirect URL ending in `/api-studio/db/oauth2-callback`. Register that exact URL with the provider and configure the matching OAuth2 server in NebulaGraph.

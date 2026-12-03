@@ -2,6 +2,8 @@ package db
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -111,4 +113,32 @@ func TestParseDSNUsesDatabaseSettings(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "user:password@unix(/tmp/mysql.sock)/studio?charset=utf8mb4&parseTime=true&loc=Local", dsn)
 	})
+}
+
+func TestSQLiteOpensConfiguredFileWithBusyTimeout(t *testing.T) {
+	t.Chdir(t.TempDir())
+	name := filepath.Join("data", "报表 #?%2F.db")
+	cfg := config.Config{Database: config.Database{Dialect: "sqlite3", SqliteFilePath: name, AutoMigrate: true}}
+	require.NoError(t, cfg.Complete())
+	expected, err := filepath.Abs(name)
+	require.NoError(t, err)
+	require.Equal(t, expected, cfg.Database.SqliteFilePath)
+	// A later working directory change must not redirect the connection.
+	t.Chdir(t.TempDir())
+	db, err := InitDB(&cfg)
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	defer sqlDB.Close()
+	var sequence, timeout int
+	var schema, opened string
+	require.NoError(t, sqlDB.QueryRow("PRAGMA database_list").Scan(&sequence, &schema, &opened))
+	actual, err := os.Stat(opened)
+	require.NoError(t, err)
+	wanted, err := os.Stat(expected)
+	require.NoError(t, err)
+	require.True(t, os.SameFile(actual, wanted))
+	require.NoError(t, sqlDB.QueryRow("PRAGMA busy_timeout").Scan(&timeout))
+	require.Equal(t, 10000, timeout)
+	require.NoError(t, CheckSchemaMigrations(context.Background(), db))
 }

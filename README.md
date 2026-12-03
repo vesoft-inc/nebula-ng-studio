@@ -76,6 +76,8 @@ See the [troubleshooting guide](deploy/troubleshooting.md).
 
 See the [contributing guide](CONTRIBUTING.md).
 
+Shared UI code is organized into [Studio UI](docs/agents/STUDIO-UI.md) for controlled public APIs and [Studio UI Internal](docs/agents/STUDIO-UI-INTERNAL.md) for the implementation used by Web/GUI. [Studio Core](docs/agents/STUDIO-CORE.md) supplies shared protocols and utilities.
+
 ## 📄 License
 
 This repository is licensed under the [Apache License 2.0](LICENSE). Third-party components and assets may retain their own compatible license terms in their respective directories.

@@ -6,6 +6,7 @@ desktop.ini
 node_modules
 .pnpm-store
 .turbo
+/test-results/
 coverage
 dist
 *.log
@@ -22,7 +23,6 @@ dist
 
 # Generated TypeScript output
 *.tsbuildinfo
-/packages/utils/types/
 
 kubeconfig
 

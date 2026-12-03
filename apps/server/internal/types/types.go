@@ -72,7 +72,7 @@ type DeleteSnapshotParams struct {
 
 type ExecGQLParams struct {
 	Gql     string `json:"gql"`
-	Timeout int    `json:"timeout,optional"` // timeout in seconds, 0 means use client default
+	Timeout int    `json:"timeout,optional"` // timeout in milliseconds, 0 means use client default
 }
 
 type GetGlobalConfigParams struct {
@@ -191,7 +191,8 @@ type Oauth2ConfigResp struct {
 }
 
 type Oauth2ConnectReq struct {
-	Address string `json:"address"`
+	Address  string `json:"address"`
+	Redirect string `json:"redirect,optional"`
 }
 
 type Oauth2ConnectResp struct {
@@ -231,14 +232,15 @@ type SnapshotActionResult struct {
 }
 
 type SnapshotItem struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Graph     string `json:"graph"`
-	GraphType string `json:"graph_type"`
-	Data      string `json:"data"`
-	Thumbnail string `json:"thumbnail"`
-	CreatedAt int64  `json:"created_at"`
-	UpdatedAt int64  `json:"updated_at"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Graph      string `json:"graph"`
+	GraphType  string `json:"graph_type"`
+	SchemaPath string `json:"schemaPath"`
+	Data       string `json:"data"`
+	Thumbnail  string `json:"thumbnail"`
+	CreatedAt  int64  `json:"created_at"`
+	UpdatedAt  int64  `json:"updated_at"`
 }
 
 type UpdateGlobalConfigParams struct {

@@ -18,12 +18,12 @@
       "persistent": true
     },
     "nebula-studio#build": {
-      "dependsOn": [],
+      "dependsOn": ["^build"],
       "cache": false,
       "env": ["STUDIO_BRAND_*", "STUDIO_DEFAULT_LANGUAGE", "STUDIO_VERSION"],
       "outputs": ["dist/**"]
     },
-    "@vesoft-inc/ui-components#dev": {
+    "@vesoft-inc/studio-ui-internal#dev": {
       "dependsOn": [],
       "persistent": true
     },
@@ -32,13 +32,21 @@
       "persistent": true
     },
     "nebula-gui#build": {
-      "dependsOn": [],
+      "dependsOn": ["^build"],
       "cache": false,
       "env": ["STUDIO_BRAND_*", "STUDIO_DEFAULT_LANGUAGE"],
       "outputs": ["dist/**"]
     },
-    "@vesoft-inc/utils#build": {
-      "outputs": ["types/**"]
+    "@vesoft-inc/studio-core#build": {
+      "outputs": ["dist/**"]
+    },
+    "@vesoft-inc/studio-ui-internal#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "@vesoft-inc/studio-ui#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
     }
   }
 }
