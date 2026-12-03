@@ -205,6 +205,19 @@ test('distinguishes an invalid token from a mismatched account', async () => {
   );
 });
 
+test('allows an unset expected user only in the read-only preflight', async () => {
+  const options = {
+    env: { NODE_AUTH_TOKEN: 'secret', NPM_CONFIG_USERCONFIG: '/tmp/release.npmrc' },
+    run: ([command]) => (command === 'whoami' ? 'release-bot\n' : '{"release-bot":"developer"}'),
+    report: async () => {},
+  };
+  await assert.rejects(verifyNpmAuth(options), /NPM_EXPECTED_USER is not configured/);
+  assert.deepEqual(await verifyNpmAuth({ ...options, requireExpectedUser: false }), {
+    user: 'release-bot',
+    role: 'developer',
+  });
+});
+
 test('reports organization membership failures without exposing the token', async () => {
   const token = 'npm_secret_value';
   const env = { NODE_AUTH_TOKEN: token, NPM_CONFIG_USERCONFIG: '/tmp/release.npmrc', NPM_EXPECTED_USER: 'release-bot' };

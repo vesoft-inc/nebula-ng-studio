@@ -9,6 +9,10 @@ on:
         description: Build and upload the npm tarballs without publishing them.
         type: boolean
         default: false
+      auth_only:
+        description: Check the npm Token identity and organization role without publishing.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -73,7 +77,7 @@ jobs:
   publish:
     name: Publish public packages
     needs: pack
-    if: github.repository == 'vesoft-inc/nebula-ng-studio' && !inputs.dry_run
+    if: github.repository == 'vesoft-inc/nebula-ng-studio' && (!inputs.dry_run || inputs.auth_only)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: npm-release
@@ -108,13 +112,20 @@ jobs:
           pnpm install --filter nebula-ng-studio-workspace --frozen-lockfile --ignore-scripts
           npm install --global "npm@${NPM_VERSION}" --registry=https://registry.npmjs.org --ignore-scripts
 
-      - name: Verify npm identity, publish Core before UI, and verify registry integrity
+      - name: Check npm authentication or publish Core before UI
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_EXPECTED_USER: ${{ vars.NPM_EXPECTED_USER }}
+          AUTH_ONLY: ${{ inputs.auth_only }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           # This first-publication path uses only the token. The release script
           # checks npm whoami and the @vesoft-inc role before the first write.
           npm_config="${RUNNER_TEMP}/studio-ui-publish.npmrc"
           printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "${npm_config}"
-          NPM_CONFIG_USERCONFIG="${npm_config}" node scripts/studio-ui-release.mjs publish "${RUNNER_TEMP}/studio-ui-npm"
+          export NPM_CONFIG_USERCONFIG="${npm_config}"
+          if [ "${AUTH_ONLY}" = true ]; then
+            node scripts/studio-ui-release.mjs preflight
+          elif [ "${DRY_RUN}" != true ]; then
+            node scripts/studio-ui-release.mjs publish "${RUNNER_TEMP}/studio-ui-npm"
+          fi

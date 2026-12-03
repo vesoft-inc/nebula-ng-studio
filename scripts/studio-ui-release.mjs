@@ -144,7 +144,12 @@ async function reportRelease(message) {
   }
 }
 
-export async function verifyNpmAuth({ env = process.env, run = runReadonlyNpm, report = reportRelease } = {}) {
+export async function verifyNpmAuth({
+  env = process.env,
+  run = runReadonlyNpm,
+  report = reportRelease,
+  requireExpectedUser = true,
+} = {}) {
   if (!env.NODE_AUTH_TOKEN) {
     throw new Error('npm authentication preflight failed: NPM_TOKEN is empty or unavailable to the publish step.');
   }
@@ -168,16 +173,17 @@ export async function verifyNpmAuth({ env = process.env, run = runReadonlyNpm, r
   await report(`npm authentication preflight: npm user is "${user}".`);
 
   const expectedUser = env.NPM_EXPECTED_USER?.trim().replace(/^@/, '');
-  if (!expectedUser) {
+  if (!expectedUser && requireExpectedUser) {
     throw new Error(
       `npm account preflight failed: NPM_TOKEN belongs to "${user}", but NPM_EXPECTED_USER is not configured.`
     );
   }
-  if (user.toLowerCase() !== expectedUser.toLowerCase()) {
+  if (expectedUser && user.toLowerCase() !== expectedUser.toLowerCase()) {
     throw new Error(
       `npm account mismatch: NPM_TOKEN belongs to "${user}", but NPM_EXPECTED_USER is "${expectedUser}".`
     );
   }
+  if (!expectedUser) await report('npm authentication preflight: set NPM_EXPECTED_USER before publishing.');
 
   let roster;
   try {
@@ -284,8 +290,11 @@ async function publish(directory) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [command, directory] = process.argv.slice(2);
-  if (!directory || !['pack', 'publish'].includes(command)) {
-    throw new Error('Usage: studio-ui-release.mjs <pack|publish> <artifact-directory>');
+  if (command === 'preflight' && !directory) {
+    await verifyNpmAuth({ requireExpectedUser: false });
+  } else if (directory && ['pack', 'publish'].includes(command)) {
+    await (command === 'pack' ? pack : publish)(resolve(directory));
+  } else {
+    throw new Error('Usage: studio-ui-release.mjs preflight | <pack|publish> <artifact-directory>');
   }
-  await (command === 'pack' ? pack : publish)(resolve(directory));
 }

@@ -82,6 +82,11 @@ Purely idempotent reruns skip the preflight because they make no registry writes
 The read-only checks cannot prove package-creation scope or 2FA bypass; confirm in npm token
 settings that the token has read/write package access and can publish without an interactive OTP.
 
+Dispatch the workflow with `auth_only=true` to run the same read-only checks using the
+`npm-release` environment. This mode reports the actual user and role even when `NPM_EXPECTED_USER`
+is unset. `dry_run=true` alone only builds and uploads the tarballs. Setting both flags runs
+the authentication checks and skips publication.
+
 After both packages exist and are public, enable [Trusted
 Publishing](https://docs.npmjs.com/trusted-publishers/) for each package and this workflow in npm
 package settings, allowing `npm publish`. Only then grant `id-token: write` and switch the publish
