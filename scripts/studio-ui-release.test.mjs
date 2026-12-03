@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { publicationManifest, publishPackages } from './studio-ui-release.mjs';
+import { publicationManifest, publishPackages, verifyNpmAuth } from './studio-ui-release.mjs';
 
 const core = { name: '@vesoft-inc/studio-core', version: '0.0.2', integrity: 'sha512-core' };
 const ui = { name: '@vesoft-inc/studio-ui', version: '0.1.0', integrity: 'sha512-ui' };
@@ -138,4 +138,99 @@ test('uses next for prereleases and preserves newer channel pointers', async () 
     next: '0.3.0-rc.2',
     'release-0.3.0-rc.1': '0.3.0-rc.1',
   });
+});
+
+test('checks npm authentication only when a package write is required', async () => {
+  const { operations } = makeRegistry();
+  const events = [];
+  const tracked = {
+    ...operations,
+    beforePublish: async () => events.push('auth'),
+    publish: async (...args) => {
+      events.push('publish');
+      await operations.publish(...args);
+    },
+  };
+  await publishPackages([ui], tracked);
+  assert.deepEqual(events, ['auth', 'publish']);
+  await publishPackages([ui], tracked);
+  assert.deepEqual(events, ['auth', 'publish']);
+});
+
+test('reports the npm user and organization role after token preflight', async () => {
+  const reports = [];
+  const calls = [];
+  const result = await verifyNpmAuth({
+    env: { NODE_AUTH_TOKEN: 'secret', NPM_CONFIG_USERCONFIG: '/tmp/release.npmrc', NPM_EXPECTED_USER: 'Release-Bot' },
+    run: (args) => {
+      calls.push(args);
+      return args[0] === 'whoami' ? 'release-bot\n' : JSON.stringify({ 'release-bot': 'developer' });
+    },
+    report: async (message) => reports.push(message),
+  });
+  assert.deepEqual(result, { user: 'release-bot', role: 'developer' });
+  assert.deepEqual(calls, [
+    ['whoami', '--registry', 'https://registry.npmjs.org'],
+    ['org', 'ls', 'vesoft-inc', 'release-bot', '--json', '--registry', 'https://registry.npmjs.org'],
+  ]);
+  assert.deepEqual(reports, [
+    'npm authentication preflight: npm user is "release-bot".',
+    'npm authentication preflight: @vesoft-inc role is "developer".',
+  ]);
+});
+
+test('distinguishes an invalid token from a mismatched account', async () => {
+  const env = {
+    NODE_AUTH_TOKEN: 'secret',
+    NPM_CONFIG_USERCONFIG: '/tmp/release.npmrc',
+    NPM_EXPECTED_USER: 'release-bot',
+  };
+  await assert.rejects(
+    verifyNpmAuth({
+      env,
+      run: () => {
+        throw Object.assign(new Error('command failed'), { stderr: 'npm error code E401' });
+      },
+      report: async () => {},
+    }),
+    /authentication preflight failed \(E401\).*expired, revoked, invalid/s
+  );
+  await assert.rejects(
+    verifyNpmAuth({
+      env,
+      run: () => 'other-user\n',
+      report: async () => {},
+    }),
+    /account mismatch: NPM_TOKEN belongs to "other-user"/
+  );
+});
+
+test('reports organization membership failures without exposing the token', async () => {
+  const token = 'npm_secret_value';
+  const env = { NODE_AUTH_TOKEN: token, NPM_CONFIG_USERCONFIG: '/tmp/release.npmrc', NPM_EXPECTED_USER: 'release-bot' };
+  const check = (run, pattern) =>
+    assert.rejects(
+      verifyNpmAuth({ env, run, report: async () => {} }),
+      (error) => pattern.test(error.message) && !error.message.includes(token)
+    );
+
+  await check((args) => {
+    if (args[0] === 'whoami') return 'release-bot\n';
+    return JSON.stringify({});
+  }, /not listed in @vesoft-inc/);
+  await check((args) => {
+    if (args[0] === 'whoami') return 'release-bot\n';
+    throw Object.assign(new Error(`E403 ${token}`), { stderr: `npm error code E403 ${token}` });
+  }, /organization permission preflight failed \(E403\)/);
+  await check((args) => {
+    if (args[0] === 'whoami') return 'release-bot\n';
+    throw Object.assign(new Error(`E401 ${token}`), { stderr: `npm error code E401 ${token}` });
+  }, /authentication preflight failed \(E401\) while checking @vesoft-inc/);
+});
+
+test('keeps the first-publication workflow on explicit token authentication', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/publish-studio-ui.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /\bid-token:\s*write\b/);
+  assert.match(workflow, /NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/);
+  assert.match(workflow, /NPM_EXPECTED_USER: \$\{\{ vars\.NPM_EXPECTED_USER \}\}/);
 });

@@ -64,6 +64,30 @@ Web `pnpm dev` starts only the frontend and proxies `/api` to `127.0.0.1:7001`; 
 
 See [CONTRIBUTING](../../CONTRIBUTING.md) for Go tests, scratch-directory generation with pinned goctl, mockgen, and optional Graphd integration. Handlers contain manual customizations; never overwrite them through in-place regeneration. Delivery/version changes run `pnpm test:release-policy`.
 
+## npm package publication
+
+The first publication of `@vesoft-inc/studio-core` and `@vesoft-inc/studio-ui` uses the explicit
+`NPM_TOKEN` path in `publish-studio-ui.yml`; it must not grant `id-token: write`. npm cannot configure
+Trusted Publishing for a package that does not exist yet, and its failed OIDC exchange obscures
+traditional-token failures. Without GitHub's OIDC request variables, npm uses the configured token
+even when the package is absent. Set the `NPM_TOKEN` secret and an `NPM_EXPECTED_USER` repository or
+environment variable naming the token owner. The temporary `.npmrc` and all preflight inputs are
+passed unchanged to the read-only preflight and `npm publish`.
+
+Before the first package write, `scripts/studio-ui-release.mjs publish` runs `npm whoami` and
+`npm org ls vesoft-inc <user> --json` with that configuration. It fails separately when the token is
+missing, expired, revoked or invalid; when the authenticated user differs from `NPM_EXPECTED_USER`;
+and when the user is not a member of `@vesoft-inc` or the token cannot read that organization.
+Purely idempotent reruns skip the preflight because they make no registry writes.
+The read-only checks cannot prove package-creation scope or 2FA bypass; confirm in npm token
+settings that the token has read/write package access and can publish without an interactive OTP.
+
+After both packages exist and are public, enable [Trusted
+Publishing](https://docs.npmjs.com/trusted-publishers/) for each package and this workflow in npm
+package settings, allowing `npm publish`. Only then grant `id-token: write` and switch the publish
+step to OIDC. Do not add the permission while a package is still unpublished or use a real publish
+to probe the transition.
+
 ## Documentation
 
 For documentation changes, check links, commands, and Markdown. Validate changed code examples directly. Markdown is ignored by default, so check it explicitly:

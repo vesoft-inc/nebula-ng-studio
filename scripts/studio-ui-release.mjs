@@ -14,6 +14,8 @@ const repository = { type: 'git', url: 'git+https://github.com/vesoft-inc/nebula
 const coreName = '@vesoft-inc/studio-core';
 const uiName = '@vesoft-inc/studio-ui';
 const packages = [coreName, uiName];
+const npmOrganization = 'vesoft-inc';
+const publishRoles = new Set(['owner', 'admin', 'developer', 'member']);
 
 async function readManifest(url) {
   return JSON.parse(await readFile(url, 'utf8'));
@@ -122,7 +124,101 @@ function publishTag(version, tags) {
   return current && semver.gte(current, version) ? `release-${version}` : channel;
 }
 
-export async function publishPackages(artifacts, { inspect, publish, wait, report }) {
+function npmErrorCode(error) {
+  const output = `${error.stderr ?? ''}\n${error.stdout ?? ''}`;
+  return output.match(/\bE(?:401|403|404|ENEEDAUTH)\b/)?.[0];
+}
+
+function runReadonlyNpm(args) {
+  return execFileSync('npm', args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 30_000,
+  });
+}
+
+async function reportRelease(message) {
+  console.log(message);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await writeFile(process.env.GITHUB_STEP_SUMMARY, `- ${message}\n`, { flag: 'a' });
+  }
+}
+
+export async function verifyNpmAuth({ env = process.env, run = runReadonlyNpm, report = reportRelease } = {}) {
+  if (!env.NODE_AUTH_TOKEN) {
+    throw new Error('npm authentication preflight failed: NPM_TOKEN is empty or unavailable to the publish step.');
+  }
+  if (!env.NPM_CONFIG_USERCONFIG) {
+    throw new Error(
+      'npm authentication preflight failed: NPM_CONFIG_USERCONFIG must point to the temporary token configuration.'
+    );
+  }
+
+  let user;
+  try {
+    user = run(['whoami', '--registry', registry]).trim();
+  } catch (error) {
+    const code = npmErrorCode(error);
+    throw new Error(
+      `npm authentication preflight failed${code ? ` (${code})` : ''}: NPM_TOKEN is expired, revoked, invalid, ` +
+        'or not authorized for https://registry.npmjs.org.'
+    );
+  }
+  if (!user) throw new Error('npm authentication preflight failed: npm did not return a username.');
+  await report(`npm authentication preflight: npm user is "${user}".`);
+
+  const expectedUser = env.NPM_EXPECTED_USER?.trim().replace(/^@/, '');
+  if (!expectedUser) {
+    throw new Error(
+      `npm account preflight failed: NPM_TOKEN belongs to "${user}", but NPM_EXPECTED_USER is not configured.`
+    );
+  }
+  if (user.toLowerCase() !== expectedUser.toLowerCase()) {
+    throw new Error(
+      `npm account mismatch: NPM_TOKEN belongs to "${user}", but NPM_EXPECTED_USER is "${expectedUser}".`
+    );
+  }
+
+  let roster;
+  try {
+    roster = JSON.parse(run(['org', 'ls', npmOrganization, user, '--json', '--registry', registry]));
+  } catch (error) {
+    const code = npmErrorCode(error);
+    if (code === 'E401' || code === 'ENEEDAUTH') {
+      throw new Error(
+        `npm authentication preflight failed (${code}) while checking @${npmOrganization}: ` +
+          'NPM_TOKEN became invalid or was revoked.'
+      );
+    }
+    if (code === 'E403' || code === 'E404') {
+      throw new Error(
+        `npm organization permission preflight failed (${code}): "${user}" is not a member of @${npmOrganization}, ` +
+          'or NPM_TOKEN cannot read the organization.'
+      );
+    }
+    throw new Error(
+      `npm organization preflight could not complete${code ? ` (${code})` : ''}: ` +
+        `cannot confirm the @${npmOrganization} role for "${user}".`
+    );
+  }
+
+  const membership = Object.entries(roster ?? {}).find(([name]) => name.toLowerCase() === user.toLowerCase());
+  const role = membership?.[1];
+  if (!role) {
+    throw new Error(
+      `npm organization permission preflight failed: authenticated user "${user}" is not listed in @${npmOrganization}.`
+    );
+  }
+  await report(`npm authentication preflight: @${npmOrganization} role is "${role}".`);
+  if (!publishRoles.has(role)) {
+    throw new Error(
+      `npm organization permission preflight failed: role "${role}" cannot publish packages in @${npmOrganization}.`
+    );
+  }
+  return { user, role };
+}
+
+export async function publishPackages(artifacts, { inspect, publish, wait, report, beforePublish = async () => {} }) {
   // Check both versions before the first write so a collision in UI cannot leave a new core behind.
   const plan = await Promise.all(
     artifacts.map(async (artifact) => {
@@ -135,6 +231,7 @@ export async function publishPackages(artifacts, { inspect, publish, wait, repor
       };
     })
   );
+  if (plan.some(({ exists }) => !exists)) await beforePublish();
   for (const { artifact, exists, tag } of plan) {
     const spec = `${artifact.name}@${artifact.version}`;
     if (exists) {
@@ -180,12 +277,8 @@ async function publish(directory) {
         }
       ),
     wait: () => delay(2_000),
-    report: async (message) => {
-      console.log(message);
-      if (process.env.GITHUB_STEP_SUMMARY) {
-        await writeFile(process.env.GITHUB_STEP_SUMMARY, `- ${message}\n`, { flag: 'a' });
-      }
-    },
+    report: reportRelease,
+    beforePublish: verifyNpmAuth,
   });
 }
 

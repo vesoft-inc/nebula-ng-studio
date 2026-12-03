@@ -80,9 +80,11 @@ jobs:
     concurrency:
       group: studio-ui-npm-publication
       queue: max
+    # First publication uses the explicit NPM_TOKEN path. Trusted Publishing
+    # cannot be configured until each package exists, so do not grant id-token yet.
+    # Upgrade steps: docs/agents/VERIFICATION.md#npm-package-publication
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,11 +108,13 @@ jobs:
           pnpm install --filter nebula-ng-studio-workspace --frozen-lockfile --ignore-scripts
           npm install --global "npm@${NPM_VERSION}" --registry=https://registry.npmjs.org --ignore-scripts
 
-      - name: Publish Core before UI and verify registry integrity
+      - name: Verify npm identity, publish Core before UI, and verify registry integrity
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_EXPECTED_USER: ${{ vars.NPM_EXPECTED_USER }}
         run: |
-          # npm prefers Trusted Publishing and falls back to the configured token.
+          # This first-publication path uses only the token. The release script
+          # checks npm whoami and the @vesoft-inc role before the first write.
           npm_config="${RUNNER_TEMP}/studio-ui-publish.npmrc"
           printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "${npm_config}"
           NPM_CONFIG_USERCONFIG="${npm_config}" node scripts/studio-ui-release.mjs publish "${RUNNER_TEMP}/studio-ui-npm"
