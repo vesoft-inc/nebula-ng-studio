@@ -1,6 +1,6 @@
 {
   "name": "nebula-studio",
-  "version": "5.4.0-rc.1",
+  "version": "5.4.0",
   "description": "nebula-graph-studio",
   "private": true,
   "type": "module",
