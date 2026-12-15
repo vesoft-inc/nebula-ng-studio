@@ -1,55 +1,49 @@
 import { ReactNode } from 'react';
 import { Box, CardProps } from '@mui/material';
-import { CardTitle, CardInfoContainer, CardInfoItem, ListCardContainer } from './styles';
-
-interface GridLayoutProps {
-  xl?: number;
-  xs?: number;
-  sm?: number;
-  md?: number;
-}
+import { CardInfoContainer, CardInfoItem, ListCardContainer } from './styles';
 
 export interface ListCardProps {
   title: ReactNode | string;
+  description?: ReactNode;
   icon?: ReactNode;
   infos: {
     label: ReactNode | string;
     value: ReactNode | string;
-    layout?: GridLayoutProps;
   }[];
-  defaultLayout?: GridLayoutProps;
   actions: ReactNode;
   slotProps?: Partial<{
     container: CardProps;
-    // icon: SvgIconProps;
   }>;
   onClick?: () => void;
 }
 
 function ListCard(props: ListCardProps) {
-  const { title, icon, infos, actions, defaultLayout = { xl: 4, xs: 6 } } = props;
+  const { title, icon, infos, actions, description } = props;
 
   return (
     <ListCardContainer {...props.slotProps?.container} onClick={props.onClick}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-        <CardTitle>
-          {icon && icon}
-          {title}
-        </CardTitle>
-        <Box display="flex" alignItems="center">
-          {actions}
+      {icon && (
+        <Box display="flex" alignItems="center" height={32}>
+          {icon}
         </Box>
+      )}
+      <Box display="flex" flexDirection="column" flex={1} minWidth={0}>
+        <Box display="flex" alignItems="center" justifyContent="space-between" gap={1} minHeight={32}>
+          {title}
+          <Box display="flex" flexShrink={0}>
+            {actions}
+          </Box>
+        </Box>
+        {description}
+        <CardInfoContainer>
+          {infos.map(({ label, value }, index) => (
+            <CardInfoItem key={index}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </CardInfoItem>
+          ))}
+        </CardInfoContainer>
       </Box>
-      <CardInfoContainer container>
-        {infos.map((info, index) => (
-          <CardInfoItem size={defaultLayout} {...info.layout} key={`list_card_info_${title}_${index}`}>
-            <Box>
-              <Box>{info.label}</Box>
-              <Box>{info.value}</Box>
-            </Box>
-          </CardInfoItem>
-        ))}
-      </CardInfoContainer>
     </ListCardContainer>
   );
 }

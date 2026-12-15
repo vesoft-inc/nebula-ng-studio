@@ -48,7 +48,10 @@ function fixture(prefix = 'book') {
     if (gql === 'SHOW CURRENT_SCHEMA') return response([schemas[0]]);
     if (gql === 'SHOW SCHEMAS') return response([...schemas]);
     if (gql === 'SHOW GRAPH TYPES') return response([graphType]);
-    if (gql.startsWith('call show_graphs()')) return response([...graphs]);
+    if (gql.startsWith('call show_graphs()'))
+      return response(
+        gql.endsWith('return *') ? graphs.map(({ graph, ...item }) => ({ ...item, name: graph })) : [...graphs]
+      );
     if (gql.startsWith('DESCRIBE GRAPH TYPE')) return response([entity]);
     if (gql.startsWith('DESCRIBE NODE TYPE'))
       return response([{ property_name: 'first-name', data_type: 'STRING', nullable: 'Y', primary_key: 'N' }]);
@@ -278,7 +281,7 @@ describe('SchemaTreePanel', () => {
     render(host(services, {}, { schemaPath: '/one' }));
     const dialog = await openGraphDialog();
     await submitGraph(dialog, graphTypeName);
-    expect(await screen.findByText('creation unavailable')).toBeTruthy();
+    expect(await within(dialog).findByText(/creation unavailable/)).toBeTruthy();
     expect(screen.getByRole('dialog', { hidden: true })).toBe(dialog);
     overrides.clear();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', hidden: true }));

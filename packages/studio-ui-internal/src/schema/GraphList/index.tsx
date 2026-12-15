@@ -1,5 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Typography, useTheme, IconButton, Box, Container, List, Grid, Button, PopoverProps } from '@mui/material';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Typography,
+  useTheme,
+  IconButton,
+  Box,
+  Container,
+  List,
+  Grid,
+  Button,
+  PopoverProps,
+} from '@mui/material';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Dropdown, ListCard } from '../../shared/index';
@@ -15,6 +26,9 @@ import emptyGraphImg from '../../assets/images/empty-graph.svg?url';
 import emptyGraphDarkImg from '../../assets/images/empty-graph-dark.svg?url';
 import TitleEllipsis from '../../shared/TitleEllipsis/index';
 import DeleteGraphModal from '../DeleteGraphDialog/index';
+import { CatalogCommentDialog } from '../CatalogCommentDialog';
+import { CommentIcon, CommentPreview } from '../CommentPopover';
+import { isTemporaryGraph } from '../comments';
 
 export interface GraphListProps {
   onView?: (name: string) => void;
@@ -31,26 +45,19 @@ function GraphList({ onView, onCreate }: GraphListProps) {
   const [dataLoaded, setDataLoaded] = useState<boolean>(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState<boolean>(false);
   const [deleteModalGraphName, setDeleteModalGraphName] = useState<string | null>(null);
+  const [commentGraph, setCommentGraph] = useState<string>();
+  const readComment = useCallback(() => schemaStore.getGraphComment(commentGraph!), [schemaStore, commentGraph]);
 
   useEffect(() => {
+    const release = schemaStore.observeCardList('graphs');
     fetchData();
+    return release;
   }, []);
-
-  const fetchGraphTypes = async () => {
-    const graphtypes = await schemaStore.getGraphTypes();
-    return graphtypes;
-    // setGraphTypes(graphtypes);
-  };
-
-  const fetchGraphs = async () => {
-    const res = await schemaStore.updateGraphsBySchema();
-    return res;
-  };
 
   const fetchData = async () => {
     setDataLoaded(false);
-    Promise.all([fetchGraphTypes(), fetchGraphs()])
-      .then(([graphTypes, _]) => {
+    Promise.all([schemaStore.getGraphTypes(), schemaStore.updateGraphsBySchema()])
+      .then(([graphTypes]) => {
         setGraphTypes(graphTypes);
       })
       .catch(() => {})
@@ -63,7 +70,7 @@ function GraphList({ onView, onCreate }: GraphListProps) {
     if (deleteModalGraphName) {
       const res = await schemaStore.dropGraph(deleteModalGraphName);
       if (res.code === 0) {
-        await fetchGraphs();
+        await schemaStore.updateGraphsBySchema();
       }
       setDeleteModalOpen(false);
       setDeleteModalGraphName(null);
@@ -126,6 +133,20 @@ function GraphList({ onView, onCreate }: GraphListProps) {
           )}
         </Box>
       </Box>
+      {schemaStore.commentSupport === 'unavailable' && (
+        <Alert
+          variant="outlined"
+          severity="warning"
+          sx={{ mt: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={fetchData}>
+              {t('retry')}
+            </Button>
+          }
+        >
+          {t('commentVersionUnavailable', { ns: 'graphtype' })}
+        </Alert>
+      )}
       <Box mt={2}>
         <List sx={{ width: '100%', paddingTop: 0 }} component="nav">
           {graphMap.map(({ graphTypeName, graphs }, index: number) => (
@@ -149,17 +170,21 @@ function GraphList({ onView, onCreate }: GraphListProps) {
                 },
               }}
             >
-              <Grid container spacing={3}>
+              <Grid container spacing={2}>
                 {graphs.map((graphItem, idx) => (
-                  <Grid size={{ xl: 4, xs: 6 }} key={`schema_graphList_${idx}`}>
+                  <Grid size={{ xs: 12, md: 6, xl: 4 }} key={`schema_graphList_${idx}`}>
                     <ListCard
-                      // title={graphItem.graph}
+                      description={
+                        schemaStore.commentSupport === 'supported' && graphItem.comment?.trim() ? (
+                          <CommentPreview value={graphItem.comment} label={t('comment', { ns: 'graphtype' })} />
+                        ) : undefined
+                      }
                       title={
                         <TitleEllipsis
                           title={graphItem.graph}
-                          maxWidth={320}
                           slotProps={{
-                            fontSize: 16,
+                            maxWidth: '100%',
+                            fontSize: 15,
                             fontWeight: 500,
                             color: theme.palette.vesoft.v2.text2,
                           }}
@@ -173,7 +198,7 @@ function GraphList({ onView, onCreate }: GraphListProps) {
                         },
                         {
                           label: t('owner'),
-                          value: <TitleEllipsis title={graphItem.owner} maxWidth={200} />,
+                          value: <TitleEllipsis title={graphItem.owner} slotProps={{ variant: 'inherit' }} />,
                         },
                       ]}
                       actions={
@@ -181,6 +206,18 @@ function GraphList({ onView, onCreate }: GraphListProps) {
                         <Box>
                           <Dropdown
                             items={[
+                              ...(schemaStore.commentSupport === 'supported'
+                                ? [
+                                    {
+                                      icon: <CommentIcon />,
+                                      label: t(isTemporaryGraph(graphItem.graph) ? 'viewComment' : 'editComment', {
+                                        ns: 'graphtype',
+                                      }),
+                                      key: 'comment',
+                                      onClick: () => setCommentGraph(graphItem.graph),
+                                    },
+                                  ]
+                                : []),
                               {
                                 icon: <DeleteOutline color="error" />,
                                 label: <Typography color="error">{t('delete', { ns: 'graphtype' })}</Typography>,
@@ -202,6 +239,8 @@ function GraphList({ onView, onCreate }: GraphListProps) {
                             }}
                           >
                             <IconButton
+                              size="small"
+                              aria-label={t('manage')}
                               onClick={(e) => {
                                 e.stopPropagation();
                               }}
@@ -225,6 +264,16 @@ function GraphList({ onView, onCreate }: GraphListProps) {
         </List>
       </Box>
       <DeleteGraphModal open={deleteModalOpen} onCancel={() => setDeleteModalOpen(false)} onOk={handleDeleteGraph} />
+      {commentGraph && (
+        <CatalogCommentDialog
+          key={`${currentSchema.path}:${commentGraph}`}
+          read={readComment}
+          onClose={() => setCommentGraph(undefined)}
+          save={
+            isTemporaryGraph(commentGraph) ? undefined : (value) => schemaStore.alterGraphComment(commentGraph, value)
+          }
+        />
+      )}
     </Container>
   );
 }
