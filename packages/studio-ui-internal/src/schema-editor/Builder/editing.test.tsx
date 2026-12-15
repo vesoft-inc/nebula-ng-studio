@@ -19,9 +19,11 @@ import { VisualEditorType } from '../../shared/constants';
 const mocks = vi.hoisted(() => ({
   schema: undefined as unknown as SchemaStore,
   canvas: undefined as unknown as CanvasStore,
+  catalog: { commentSupport: 'unsupported' },
 }));
 vi.mock('../context', () => ({
   useGraphTypeStore: () => ({
+    catalog: mocks.catalog,
     services: mocks.schema.services,
     schemaStore: mocks.schema,
     canvasStore: mocks.canvas,
@@ -90,6 +92,7 @@ function Editor({ withCanvas = false, edge = false }: { withCanvas?: boolean; ed
 }
 
 beforeEach(() => {
+  mocks.catalog.commentSupport = 'unsupported';
   mocks.canvas = new CanvasStore();
   mocks.schema = new SchemaStore({ execute: vi.fn() });
   mocks.schema.attachCanvas(mocks.canvas);
@@ -112,6 +115,21 @@ const addProperty = async (user: ReturnType<typeof userEvent.setup>, name: strin
 };
 
 describe('existing node editing', () => {
+  it.each([
+    ['unsupported', 'stored'],
+    ['supported', undefined],
+  ] as const)('hides unavailable comments in property settings for %s metadata', async (support, comment) => {
+    mocks.catalog.commentSupport = support;
+    mocks.schema.nodeTypeList[0].properties[0].comment = comment;
+    const user = userEvent.setup();
+    render(<Editor />);
+    await user.click(screen.getByRole('button', { name: 'Edit node' }));
+    await user.click(screen.getByRole('button', { name: 'propertySettings' }));
+    const settings = within(screen.getByRole('dialog', { name: 'propertySettings' }));
+    expect(settings.getByRole('textbox', { name: 'defaultValue' })).toBeTruthy();
+    expect(settings.queryByRole('textbox', { name: 'comment' })).toBeNull();
+  });
+
   it.each([false, true])(
     'does not generate property changes for an untouched form with canvas=%s',
     async (withCanvas) => {
@@ -406,7 +424,8 @@ describe('DECIMAL form round trips', () => {
     }
   );
 
-  it('keeps disabled key values in submissions and applies MUI disabled styles', async () => {
+  it('keeps disabled key values in submissions while allowing edits to the comment', async () => {
+    mocks.catalog.commentSupport = 'supported';
     const original = new INodeTypeItem({
       name: 'Payment',
       properties: [
@@ -417,6 +436,7 @@ describe('DECIMAL form round trips', () => {
           decimalScale: 0,
           isPrimaryKey: true,
           nullable: false,
+          comment: 'key\ndescription',
         }),
       ],
     });
@@ -435,7 +455,14 @@ describe('DECIMAL form round trips', () => {
     const nullable = screen.getByRole('checkbox', { name: 'nullable', hidden: true }) as HTMLInputElement;
     expect(nullable.disabled).toBe(true);
     expect(nullable.closest('.MuiCheckbox-root')?.classList.contains('Mui-disabled')).toBe(true);
+    const settings = within(screen.getByRole('dialog', { name: 'propertySettings' }));
+    const comment = settings.getByRole('textbox', { name: 'comment' }) as HTMLTextAreaElement;
+    expect(comment.value).toBe('key\ndescription');
+    expect(comment.rows).toBe(1);
+    await user.clear(comment);
+    await user.type(comment, 'Payment ID');
     await user.keyboard('{Escape}');
+    expect(mocks.schema.nodeTypeList[0].properties[0].comment).toBe('key\ndescription');
     await addProperty(user, 'note', dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -445,6 +472,7 @@ describe('DECIMAL form round trips', () => {
       nullable: false,
       decimalPrecision: 12,
       decimalScale: 0,
+      comment: 'Payment ID',
     });
     expect(mocks.schema.nodeTypeList[0].properties.map((p) => p.name)).toEqual(['id', 'note']);
   });

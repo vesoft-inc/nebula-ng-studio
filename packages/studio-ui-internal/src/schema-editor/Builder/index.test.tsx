@@ -8,23 +8,31 @@ import { themeStore } from '../../theme/index';
 import { GraphTypeBuildMode, IEdgeTypeItem, INodeTypeItem, IProperty } from '../../schema/types';
 import { PropertyDataType } from '@vesoft-inc/studio-core/contracts';
 import { StrictMode } from 'react';
-import { generateCreateGraphTypeGQL } from './VisualBuilder/util';
+import { generateCreateGraphTypeGQL, type generateAlterGraphTypeSteps } from './VisualBuilder/util';
 import GraphTypeBuilder from './index';
 
 const mocks = vi.hoisted(() => ({
-  navigate: vi.fn(),
+  saved: vi.fn(),
   execGql: vi.fn(),
   createSketch: vi.fn(),
   toPng: vi.fn(),
   migrate: vi.fn(),
   selectItem: vi.fn(),
   message: { success: vi.fn(), error: vi.fn() },
+  catalog: {
+    commentSupport: 'unsupported',
+    loadCommentSupport: vi.fn(),
+    invalidateGraphTypeMetadata: vi.fn(),
+  },
   schema: {
     graphtypeName: 'people',
     nodeTypeList: [] as INodeTypeItem[],
     edgeTypeList: [] as IEdgeTypeItem[],
     originalNodeTypeList: [] as INodeTypeItem[],
     originalEdgeTypeList: [] as IEdgeTypeItem[],
+    originalComment: undefined as string | undefined,
+    comment: undefined as string | undefined,
+    acceptSavedGraphType: vi.fn(),
     transformGraphTypeToEditorFromDDL: vi.fn(),
     transformGrapTypeBySketch: vi.fn(),
   },
@@ -34,6 +42,7 @@ vi.mock('../context', () => {
   const store = {
     services: { execute: mocks.execGql, layouts: { migrate: mocks.migrate }, sketches: { create: mocks.createSketch } },
     schemaStore: mocks.schema,
+    catalog: mocks.catalog,
     canvasStore: {
       selectItem: mocks.selectItem,
       getCanvasLayout: () => ({ Person: { x: 10, y: 20 } }),
@@ -54,7 +63,12 @@ vi.mock('../../shared/utilities', () => ({
   getVesoftBorder: () => 'none',
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@vesoft-inc/icons', () => ({ CloseFilled: () => null, EditFilled: () => null }));
+vi.mock('@vesoft-inc/icons', () => ({
+  CloseFilled: () => null,
+  EditFilled: () => null,
+  MessageReplyText: () => null,
+  MessageReplyTextOutline: () => null,
+}));
 vi.mock('dom-to-image', () => ({ default: { toPng: mocks.toPng } }));
 vi.mock('../../shared/BreadCrumbs', () => ({ default: () => null }));
 vi.mock('../../shared/TitleEllipsis', () => ({ default: () => null }));
@@ -93,11 +107,7 @@ const person = (withKey = true) =>
 const renderBuilder = (mode = GraphTypeBuildMode.Create, strictMode = false) => {
   const builder = (
     <ThemeProvider theme={themeStore.theme}>
-      <GraphTypeBuilder
-        mode={mode}
-        graphTypeName="people"
-        onSaved={() => mocks.navigate('/schema-manager/graphtype')}
-      />
+      <GraphTypeBuilder mode={mode} graphTypeName="people" onSaved={mocks.saved} />
     </ThemeProvider>
   );
   const result = render(strictMode ? <StrictMode>{builder}</StrictMode> : builder);
@@ -120,11 +130,48 @@ beforeEach(() => {
   mocks.schema.originalNodeTypeList = [];
   mocks.schema.edgeTypeList = [];
   mocks.schema.originalEdgeTypeList = [];
+  mocks.schema.comment = undefined;
+  mocks.schema.originalComment = undefined;
+  mocks.schema.acceptSavedGraphType.mockReset();
+  mocks.catalog.commentSupport = 'unsupported';
   mocks.execGql.mockResolvedValue({ code: 0 });
   mocks.migrate.mockResolvedValue(undefined);
 });
 
 describe('graph type validation and submission', () => {
+  it('keeps unsaved statements in preview and retries only those after a partial save', async () => {
+    mocks.catalog.commentSupport = 'supported';
+    const original = person();
+    original.comment = 'Original node comment';
+    const current = new INodeTypeItem({ ...original, id: original.id, comment: 'Updated node comment' });
+    mocks.schema.originalNodeTypeList = [original];
+    mocks.schema.nodeTypeList = [current];
+    mocks.schema.originalComment = 'Original model';
+    mocks.schema.comment = 'Updated model';
+    mocks.schema.acceptSavedGraphType.mockImplementation(
+      (saved: ReturnType<typeof generateAlterGraphTypeSteps>[number]['saved']) => {
+        mocks.schema.originalNodeTypeList = saved.nodeTypeList;
+        mocks.schema.originalComment = saved.comment;
+      }
+    );
+    mocks.execGql
+      .mockResolvedValueOnce({ code: 0 })
+      .mockResolvedValueOnce({ code: 1, message: 'Comment rejected temporarily' });
+    const { user } = renderBuilder(GraphTypeBuildMode.Edit);
+    await preview(user);
+    const nodeGql = 'ALTER GRAPH TYPE `people` {\n  ALTER NODE `Person` COMMENT "Updated node comment"\n}';
+    const typeGql = 'ALTER GRAPH TYPE `people` COMMENT "Updated model"';
+    expect(screen.getByTestId('preview').textContent).toBe(nodeGql + ';\n\n' + typeGql);
+    await user.click(screen.getByRole('button', { name: 'commitEdit' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('partialGraphTypeSave');
+    expect(screen.getByTestId('preview').textContent).toBe(typeGql);
+    expect(mocks.saved).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'commitEdit' }));
+    await waitFor(() => expect(mocks.saved).toHaveBeenCalledOnce());
+    expect(mocks.execGql.mock.calls.map(([gql]) => gql)).toEqual([nodeGql, typeGql, typeGql]);
+  });
+
   it.each([GraphTypeBuildMode.Create, GraphTypeBuildMode.Edit, GraphTypeBuildMode.Sketch])(
     'blocks invalid DECIMAL from node or edge drafts before preview in %s',
     async (mode) => {
@@ -257,7 +304,7 @@ describe('graph type validation and submission', () => {
     const { user } = renderBuilder(GraphTypeBuildMode.Edit);
     await preview(user);
     await user.click(screen.getByRole('button', { name: 'commitEdit' }));
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.saved).toHaveBeenCalled());
     expect(mocks.execGql).toHaveBeenCalledWith(expect.stringContaining('ADD NODE `Project`'), { errTip: false });
     expect(mocks.migrate).not.toHaveBeenCalled();
   });
@@ -298,7 +345,7 @@ describe('graph type validation and submission', () => {
     await user.click(screen.getByRole('button', { name: 'commitEdit' }));
     expect((await screen.findByRole('alert')).textContent).toContain('nameConflictError');
     expect(mocks.execGql).not.toHaveBeenCalled();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.saved).not.toHaveBeenCalled();
   });
 
   it('keeps the graph-name input focused while typing and preserves the complete name', async () => {
@@ -354,7 +401,7 @@ describe('graph type validation and submission', () => {
     const { user } = renderBuilder();
     await preview(user);
     await user.click(screen.getByRole('button', { name: 'createGraphType' }));
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.saved).toHaveBeenCalled());
     expect(mocks.execGql).toHaveBeenCalledWith(expect.stringContaining('PRIMARY KEY(`id`,`tenant`)'), {
       errTip: false,
     });
@@ -382,11 +429,11 @@ describe('graph type validation and submission', () => {
     await user.click(screen.getByRole('button', { name: 'createGraphType' }));
     expect((await screen.findByRole('alert')).textContent).toContain('[50004000] [NT002]: Server rejected DDL');
     expect(screen.getByTestId('preview').textContent).toBe(ddl);
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.saved).not.toHaveBeenCalled();
     expect(mocks.migrate).not.toHaveBeenCalled();
     expect(mocks.message.error).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'createGraphType' }));
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/schema-manager/graphtype'));
+    await waitFor(() => expect(mocks.saved).toHaveBeenCalledWith('people'));
     expect(mocks.execGql).toHaveBeenCalledWith(expect.stringContaining('PersonLabel'), { errTip: false });
   });
 
@@ -400,7 +447,7 @@ describe('graph type validation and submission', () => {
       await user.click(screen.getByRole('button', { name: 'createGraphType' }));
       expect(await screen.findByRole('alert')).toBeDefined();
       expect(screen.getByTestId('preview')).toBeDefined();
-      expect(mocks.navigate).not.toHaveBeenCalled();
+      expect(mocks.saved).not.toHaveBeenCalled();
     }
   );
 
@@ -436,11 +483,13 @@ describe('graph type validation and submission', () => {
     unmount();
     resolve({ code: 0 });
     await Promise.resolve();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.saved).not.toHaveBeenCalled();
     expect(mocks.migrate).not.toHaveBeenCalled();
   });
 
   it('permits a graph-type rename without validating unrelated ADD NODE drafts', async () => {
+    let finishMigration!: () => void;
+    mocks.migrate.mockReturnValueOnce(new Promise<void>((resolve) => (finishMigration = resolve)));
     mocks.schema.originalNodeTypeList = [person()];
     mocks.schema.nodeTypeList = [person(false)];
     const { user } = renderBuilder(GraphTypeBuildMode.Edit);
@@ -449,9 +498,11 @@ describe('graph type validation and submission', () => {
     await user.type(input, 'renamed');
     await preview(user);
     await user.click(screen.getByRole('button', { name: 'commitEdit' }));
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.migrate).toHaveBeenCalledWith('people', 'renamed', { Person: { x: 10, y: 20 } }));
+    expect(mocks.saved).not.toHaveBeenCalled();
+    finishMigration();
+    await waitFor(() => expect(mocks.saved).toHaveBeenCalledWith('renamed'));
     expect(mocks.execGql).toHaveBeenCalledWith('RENAME GRAPH TYPE `people` TO `renamed`\n', { errTip: false });
-    expect(mocks.migrate).toHaveBeenCalled();
   });
 
   it('preserves the original layout identity when a graph-type rename fails', async () => {
@@ -465,7 +516,7 @@ describe('graph type validation and submission', () => {
     await user.click(screen.getByRole('button', { name: 'commitEdit' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Rename rejected');
     expect(mocks.migrate).not.toHaveBeenCalled();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.saved).not.toHaveBeenCalled();
     expect(screen.getByTestId('preview').textContent).toContain('RENAME GRAPH TYPE `people` TO `renamed`');
   });
 

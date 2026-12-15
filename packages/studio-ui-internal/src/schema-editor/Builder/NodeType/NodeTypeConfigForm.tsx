@@ -16,17 +16,16 @@ import {
   Tooltip,
 } from '@mui/material';
 import { AutocompleteElement, TextFieldElement, useWatch, useFieldArray, useFormContext } from 'react-hook-form-mui';
-import { Trans, useTranslation } from 'react-i18next';
-import PopupState from 'material-ui-popup-state';
+import { useTranslation } from 'react-i18next';
 import { PropertyDataType } from '@vesoft-inc/studio-core/contracts';
-import { usePopupState, bindFocus, bindPopover, bindTrigger } from 'material-ui-popup-state/hooks';
+import { usePopupState, bindFocus, bindPopover } from 'material-ui-popup-state/hooks';
 import { observer } from 'mobx-react-lite';
-import { CloseFilled, AddFilled, MoreVertFilled, HelpCircleOutline } from '@vesoft-inc/icons';
+import { CloseFilled, AddFilled, HelpCircleOutline } from '@vesoft-inc/icons';
 
 import { TypeInfoContainer, PropertyFormContainer, PropertyBodyCell, PropertyHeaderCell } from '../styles';
 import { GraphTypeBuildMode, INodeTypeItem, IProperty } from '../../../schema/types';
-import { DECIMAL_MAX_PRECISION, DECIMAL_MAX_SCALE } from '@vesoft-inc/studio-core/graph';
-import { DecimalFields, PropertyCheckbox } from '../PropertyControls';
+import { PropertyCheckbox, PropertySettings } from '../PropertyControls';
+import { ReadonlyProperties } from '../ReadonlyProperties';
 import { getDuplicateValues } from '../../../shared/utilities';
 import { useGraphTypeStore } from '../../context';
 import ColorPicker from '../../../shared/ColorPicker/index';
@@ -40,6 +39,7 @@ import {
 } from '../validation';
 import { getPropertyFormValues, getPropertyModel } from '../formValues';
 import { PrimaryKeyGuidance } from './PrimaryKeyGuidance';
+import { ReadonlyCommentField, compactCommentInput } from '../../../schema/CommentPopover';
 
 interface NodeTypeConfigFormProps {
   colorPicker?: boolean;
@@ -60,8 +60,10 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
 
   const defaultValues = form.formState.defaultValues;
 
-  const { schemaStore, mode } = useGraphTypeStore();
+  const { schemaStore, mode, catalog } = useGraphTypeStore();
   const readonly = mode === GraphTypeBuildMode.Readonly;
+  const commentsEnabled = catalog?.commentSupport === 'supported';
+  const comment = useWatch({ control: form.control, name: 'comment' });
   const { fields, remove, append } = useFieldArray({
     control: form.control,
     name: 'properties',
@@ -125,7 +127,7 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
     const originalProperty =
       originalNode?.properties.find((item) => item.id === value?.id) ||
       originalNode?.properties.find((item) => item.name === value?.name);
-    return readonly || !!originalProperty?.isPrimaryKey;
+    return !!originalProperty?.isPrimaryKey;
   };
 
   const popupState = usePopupState({
@@ -141,6 +143,7 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
       new INodeTypeItem({
         id: targetId,
         name,
+        comment,
         labels: selectedLabelOptions,
         style: {
           strokeColor: nodeStrokeColor,
@@ -148,10 +151,10 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
         properties: properties.map(getPropertyModel),
       })
     );
-  }, [targetId, name, nodeStrokeColor, properties, selectedLabelOptions, onChange]);
+  }, [targetId, name, comment, nodeStrokeColor, properties, selectedLabelOptions, onChange]);
 
-  return (
-    <PropertyFormContainer>
+  const typeInfo = (
+    <>
       <TypeInfoContainer>
         <Typography sx={{ mb: theme.spacing(2) }}>{t('nodeType', { ns: 'graphtype' })}</Typography>
         <Grid container spacing={2}>
@@ -165,6 +168,15 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
               InputProps={{ disabled: readonly }}
             />
           </Grid>
+          {commentsEnabled && (readonly ? !!comment : comment !== undefined || !originalNode) && (
+            <Grid size={12}>
+              {readonly ? (
+                <ReadonlyCommentField value={comment} />
+              ) : (
+                <TextFieldElement name="comment" label={t('comment')} size="small" {...compactCommentInput} />
+              )}
+            </Grid>
+          )}
           {colorPicker && (
             <Grid size={{ xs: 6, md: 12 }}>
               <Box {...(!readonly ? bindFocus(popupState) : {})} width="100%">
@@ -267,12 +279,27 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
         </Grid>
       </TypeInfoContainer>
       <Divider />
+    </>
+  );
+
+  if (readonly) {
+    return (
+      <PropertyFormContainer data-readonly>
+        {typeInfo}
+        <ReadonlyProperties properties={properties} commentsEnabled={commentsEnabled} keyKind="primaryKey" />
+      </PropertyFormContainer>
+    );
+  }
+
+  return (
+    <PropertyFormContainer>
+      {typeInfo}
       <TypeInfoContainer>
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, minHeight: 24, mb: 2 }}>
           <Typography>{t('properties', { ns: 'graphtype' })}</Typography>
-          {!readonly && primaryKeyError && <PrimaryKeyGuidance error={primaryKeyError} issues={primaryKeyIssues} />}
+          {primaryKeyError && <PrimaryKeyGuidance error={primaryKeyError} issues={primaryKeyIssues} />}
         </Box>
-        {!readonly && decimalErrorProperty && (
+        {decimalErrorProperty && (
           <Typography role="status" variant="body2" color="error" sx={{ mb: 1, overflowWrap: 'anywhere' }}>
             {t('decimalParametersInvalid', { property: decimalErrorProperty.name, ns: 'graphtype' })}
           </Typography>
@@ -318,7 +345,6 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                         return fields.find((p, i) => i !== index && p.name === value) ? 'Duplicate' : true;
                       },
                     }}
-                    disabled={readonly}
                     name={`properties.${index}.name`}
                   />
                 </PropertyBodyCell>
@@ -382,7 +408,6 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                       textFieldProps={{
                         size: 'small',
                         fullWidth: true,
-                        disabled: readonly,
                       }}
                       autocompleteProps={{
                         filterOptions: (options: string[], params: FilterOptionsState<string>) => {
@@ -394,7 +419,6 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                           }
                           return filtered;
                         },
-                        disabled: readonly,
                         size: 'small',
                         fullWidth: true,
                         disableClearable: true,
@@ -439,7 +463,6 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                         textFieldProps={{
                           size: 'small',
                           fullWidth: true,
-                          disabled: readonly,
                         }}
                         autocompleteProps={{
                           filterOptions: (options: string[], params: FilterOptionsState<string>) => {
@@ -451,7 +474,6 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                             }
                             return filtered;
                           },
-                          disabled: readonly,
                           size: 'small',
                           fullWidth: true,
                           disableClearable: true,
@@ -493,7 +515,6 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                         textFieldProps={{
                           size: 'small',
                           fullWidth: true,
-                          disabled: readonly,
                         }}
                         autocompleteProps={{
                           filterOptions: (options: string[], params: FilterOptionsState<string>) => {
@@ -505,7 +526,6 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                             }
                             return filtered;
                           },
-                          disabled: readonly,
                           size: 'small',
                           fullWidth: true,
                           disableClearable: true,
@@ -542,7 +562,6 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                       required
                       size="small"
                       fullWidth
-                      disabled={readonly}
                     />
                   </PropertyBodyCell>
                 )}
@@ -550,149 +569,46 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
               <Grid size={{ xs: 3 }}>
                 <PropertyBodyCell display="flex" justifyContent={'center'}>
                   <PropertyCheckbox
-                    disabled={readonly || !!originalNode}
+                    disabled={!!originalNode}
                     label={`${t('primaryKey', { ns: 'graphtype' })}: ${properties[index]?.name || index + 1}`}
                     name={`properties.${index}.isPrimaryKey`}
                   />
-                  <Box>
-                    <PopupState variant="popper" popupId={`moreaction-${index}`}>
-                      {(popupState) => (
-                        <>
-                          <IconButton
-                            size="small"
-                            aria-label={t('propertySettings', {
-                              property: properties[index]?.name || index + 1,
-                              ns: 'graphtype',
-                            })}
-                            {...bindTrigger(popupState)}
-                          >
-                            <MoreVertFilled />
-                          </IconButton>
-                          <Popover
-                            {...bindPopover(popupState)}
-                            anchorOrigin={{
-                              vertical: 'top',
-                              horizontal: 'left',
-                            }}
-                            transformOrigin={{
-                              vertical: 148 + 12,
-                              horizontal: 288,
-                            }}
-                            disablePortal
-                          >
-                            <Box
-                              width={560}
-                              maxWidth="calc(100vw - 32px)"
-                              minHeight={148}
-                              padding={(theme) => `${theme.spacing(2)} ${theme.spacing(3)}`}
-                            >
-                              <Stack direction="row" sx={{ mt: 1 }}>
-                                {/* <PropertyHeaderCell>
-                                  <Typography>{t('isList', { ns: 'graphtype' })}</Typography>
-                                </PropertyHeaderCell> */}
-                                {properties[index]?.type === PropertyDataType.DECIMAL && (
-                                  <PropertyHeaderCell>
-                                    <Typography>{t('decimalPrecision', { ns: 'graphtype' })}</Typography>
-                                    <Tooltip
-                                      placement="top"
-                                      arrow
-                                      title={
-                                        <Trans
-                                          i18nKey="decimalPrecisionRange"
-                                          values={{ max: DECIMAL_MAX_PRECISION }}
-                                          t={t}
-                                          ns={'graphtype'}
-                                        />
-                                      }
-                                    >
-                                      <HelpCircleOutline sx={{ ml: 1 }} fontSize="small" />
-                                    </Tooltip>
-                                  </PropertyHeaderCell>
-                                )}
-                                {properties[index]?.type === PropertyDataType.DECIMAL && (
-                                  <PropertyHeaderCell>
-                                    <Typography>{t('decimalScale', { ns: 'graphtype' })}</Typography>
-                                    <Tooltip
-                                      placement="top"
-                                      arrow
-                                      title={
-                                        <Trans
-                                          i18nKey="decimalScaleRange"
-                                          values={{ max: DECIMAL_MAX_SCALE }}
-                                          t={t}
-                                          ns={'graphtype'}
-                                        />
-                                      }
-                                    >
-                                      <HelpCircleOutline sx={{ ml: 1 }} fontSize="small" />
-                                    </Tooltip>
-                                  </PropertyHeaderCell>
-                                )}
-                                <PropertyHeaderCell>
-                                  <Typography>{t('nullable', { ns: 'graphtype' })}</Typography>
-                                </PropertyHeaderCell>
-                                <PropertyHeaderCell>
-                                  <Typography>{t('defaultValue', { ns: 'graphtype' })}</Typography>
-                                </PropertyHeaderCell>
-                              </Stack>
-                              <Stack direction="row" sx={{ mt: 1 }}>
-                                {properties[index]?.type === PropertyDataType.DECIMAL && (
-                                  <DecimalFields index={index} disabled={isKeyDefinitionLocked(index)} />
-                                )}
-                                <PropertyBodyCell>
-                                  <PropertyCheckbox
-                                    name={`properties.${index}.nullable`}
-                                    disabled={isKeyDefinitionLocked(index)}
-                                    label={t('nullable', { ns: 'graphtype' })}
-                                  />
-                                </PropertyBodyCell>
-                                <PropertyBodyCell>
-                                  <TextFieldElement
-                                    size="small"
-                                    name={`properties[${index}].default`}
-                                    InputProps={{ disabled: isKeyDefinitionLocked(index) }}
-                                    inputProps={{ 'aria-label': t('defaultValue', { ns: 'graphtype' }) }}
-                                  />
-                                </PropertyBodyCell>
-                              </Stack>
-                            </Box>
-                          </Popover>
-                        </>
-                      )}
-                    </PopupState>
-
-                    {!readonly && (
-                      <IconButton
-                        size="small"
-                        onClick={handleDelete(index)}
-                        disabled={isKeyDefinitionLocked(index)}
-                        aria-label={`${t('delete', { ns: 'common' })}: ${properties[index]?.name || index + 1}`}
-                      >
-                        <CloseFilled />
-                      </IconButton>
-                    )}
+                  <Box display="flex">
+                    <PropertySettings
+                      index={index}
+                      property={properties[index]}
+                      commentsEnabled={commentsEnabled}
+                      originalProperties={originalNode?.properties}
+                      definitionLocked={isKeyDefinitionLocked(index)}
+                    />
+                    <IconButton
+                      size="small"
+                      onClick={handleDelete(index)}
+                      disabled={isKeyDefinitionLocked(index)}
+                      aria-label={`${t('delete', { ns: 'common' })}: ${properties[index]?.name || index + 1}`}
+                    >
+                      <CloseFilled />
+                    </IconButton>
                   </Box>
                 </PropertyBodyCell>
               </Grid>
             </Grid>
           ))}
           <PropertyBodyCell sx={{ mb: 1 }}>
-            {!readonly && (
-              <Box width="100%" justifyContent="center" display="flex">
-                <Button
-                  onClick={handleAddProperty}
-                  variant="text"
-                  startIcon={<AddFilled fontSize="medium" />}
-                  sx={{
-                    '&.MuiButton-root': {
-                      textDecoration: 'none',
-                    },
-                  }}
-                >
-                  {t('addProperty', { ns: 'graphtype' })}
-                </Button>
-              </Box>
-            )}
+            <Box width="100%" justifyContent="center" display="flex">
+              <Button
+                onClick={handleAddProperty}
+                variant="text"
+                startIcon={<AddFilled fontSize="medium" />}
+                sx={{
+                  '&.MuiButton-root': {
+                    textDecoration: 'none',
+                  },
+                }}
+              >
+                {t('addProperty', { ns: 'graphtype' })}
+              </Button>
+            </Box>
           </PropertyBodyCell>
         </List>
       </TypeInfoContainer>
