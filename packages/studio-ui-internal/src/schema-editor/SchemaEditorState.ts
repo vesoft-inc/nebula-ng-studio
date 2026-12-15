@@ -1,6 +1,6 @@
 import { computed, makeAutoObservable, observable, runInAction } from 'mobx';
 import { GQLResult, GraphEntityType, MultiEdgeKeyMode } from '@vesoft-inc/studio-core/contracts';
-import { parsePropertyDataType } from '@vesoft-inc/studio-core/graph';
+import { escapeStringLiteral, parsePropertyDataType } from '@vesoft-inc/studio-core/graph';
 
 import { cloneDeep } from 'lodash';
 import groupBy from 'lodash/groupBy';
@@ -15,6 +15,7 @@ import {
   VisualInfo,
 } from '../schema/types';
 import type { SchemaEditorServices } from './services';
+import type SchemaController from '../schema/SchemaController';
 import { VisualEditorType } from '../shared/constants';
 import { extractEdgeByEdgeTypeName } from '../shared/utilities';
 import randomColor from 'randomcolor';
@@ -29,6 +30,8 @@ type CanvasSync = {
   updateEdges: (edgeTypeList: IEdgeTypeItem[]) => void;
 };
 
+const readStructuredComment = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
 class SchemaStore {
   private loadVersion = 0;
   private abort = new AbortController();
@@ -38,6 +41,13 @@ class SchemaStore {
   activeItem?: ActiveItemInfo;
   originalNodeTypeList: INodeTypeItem[] = [];
   originalEdgeTypeList: IEdgeTypeItem[] = [];
+  originalPropertyDefinitions: ReadonlyMap<string, string> = new Map();
+  originalComment?: string;
+  comment?: string;
+  loadingGraphType = false;
+  graphTypeLoaded = false;
+  loadingComments = false;
+  commentReadError?: string;
   nodeTypeList = observable.array<INodeTypeItem>([], { deep: false });
   edgeTypeList = observable.array<IEdgeTypeItem>([], { deep: false });
 
@@ -50,12 +60,17 @@ class SchemaStore {
 
   graphtypeName?: string;
 
-  constructor(public readonly services: SchemaEditorServices) {
-    makeAutoObservable<this, 'abort'>(this, {
+  constructor(
+    public readonly services: SchemaEditorServices,
+    private readonly catalog?: SchemaController
+  ) {
+    makeAutoObservable<this, 'abort' | 'catalog'>(this, {
       activeItem: observable.ref,
       services: false,
       abort: false,
       canvas: false,
+      catalog: false,
+      originalPropertyDefinitions: observable.ref,
       nodeTypeLabeMap: computed,
       edgeTypeLabelMap: computed,
     });
@@ -65,6 +80,10 @@ class SchemaStore {
     this.canvas = canvas;
   };
 
+  get signal() {
+    return this.abort.signal;
+  }
+
   syncCanvas = () => {
     this.canvas?.updateEdges(this.edgeTypeList.slice());
     this.canvas?.updateNodes(this.nodeTypeList.slice(), this.savedLayout);
@@ -73,28 +92,130 @@ class SchemaStore {
   // Transform data from DDL to editor
   transformGraphTypeToEditorFromDDL = async (graphTypeName: string) => {
     this.updateGraphTypeName(graphTypeName);
-
     const version = ++this.loadVersion;
+    this.loadingGraphType = true;
+    this.loadingComments = false;
+    this.graphTypeLoaded = false;
+    this.commentReadError = undefined;
+    const isCurrent = () => version === this.loadVersion && !this.signal.aborted;
+    try {
+      // Restore the optional layout alongside metadata before the canvas renders.
+      const [[nodeTypes, edgeTypes], savedLayout] = await Promise.all([
+        this.transformGrapTypeByDDL(graphTypeName),
+        (this.services.layouts?.read(graphTypeName) ?? Promise.resolve(null)).catch((error) => {
+          console.warn('[schema-layout] failed to restore layout', error);
+          return null;
+        }),
+        this.catalog?.loadCommentSupport(),
+      ]);
+      if (!isCurrent()) return;
+      runInAction(() => {
+        this.savedLayout = savedLayout;
+        this.updateNodeTypeList(nodeTypes);
+        this.updateEdgeTypeList(edgeTypes);
+        this.originalNodeTypeList = cloneDeep(nodeTypes);
+        this.originalEdgeTypeList = cloneDeep(edgeTypes);
+        this.originalPropertyDefinitions = new Map();
+        this.originalComment = undefined;
+        this.comment = undefined;
+        this.graphTypeLoaded = true;
+      });
+      await this.loadGraphTypeComments();
+    } catch (error) {
+      if (isCurrent()) throw error;
+    } finally {
+      if (isCurrent()) runInAction(() => (this.loadingGraphType = false));
+    }
+  };
 
-    // Load the saved layout alongside the DDL so it is already in place when
-    // VisualBuilder synchronizes the loaded schema to the canvas. A missing or
-    // unreadable layout must never prevent the editor from opening.
-    const [[nodeTypes, edgeTypes], savedLayout] = await Promise.all([
-      this.transformGrapTypeByDDL(graphTypeName),
-      (this.services.layouts?.read(graphTypeName) ?? Promise.resolve(null)).catch((error) => {
-        console.warn('[schema-layout] failed to restore layout', error);
-        return null;
-      }),
-    ]);
+  loadGraphTypeComments = async () => {
+    const graphType = this.graphtypeName;
+    if (!this.catalog || !graphType || this.loadingComments || this.catalog.commentSupport === 'unsupported') return;
+    const version = this.loadVersion;
+    const isCurrent = () => version === this.loadVersion && !this.signal.aborted;
+    const catalogComment = readStructuredComment(
+      this.catalog.currentSchema.graphTypes.find((item) => item.graph_type === graphType)?.comment
+    );
+    const missingComment = (element: INodeTypeItem | IEdgeTypeItem) =>
+      element.comment === undefined || element.properties.some((property) => property.comment === undefined);
+    const needsDDL =
+      (this.originalComment ?? catalogComment) === undefined ||
+      this.originalNodeTypeList.some(missingComment) ||
+      this.originalEdgeTypeList.some(missingComment);
+    this.loadingComments = true;
+    this.commentReadError = undefined;
+    try {
+      const metadata = needsDDL ? await this.catalog.loadGraphTypeComments(graphType) : undefined;
+      if (!isCurrent()) return;
+      runInAction(() => {
+        this.originalComment ??= catalogComment ?? metadata?.comment;
+        this.comment ??= this.originalComment;
+        const definitions = new Map(this.originalPropertyDefinitions);
+        const apply = (
+          original: (INodeTypeItem | IEdgeTypeItem)[],
+          draft: (INodeTypeItem | IEdgeTypeItem)[],
+          entities?: NonNullable<typeof metadata>['nodes']
+        ) => {
+          for (const element of original) {
+            const found = entities?.get(element.name);
+            element.comment ??= found?.comment;
+            const draftElement = draft.find((item) => item.id === element.id);
+            if (draftElement) draftElement.comment ??= element.comment;
+            for (const property of element.properties) {
+              const parsed = found?.properties.get(property.name);
+              if (parsed) {
+                // SHOW CREATE prints DEFAULT NULL for a nullable property with no declared default.
+                const declared =
+                  property.default === undefined
+                    ? parsed.definition.replace(/\s+DEFAULT\s+NULL$/i, '')
+                    : parsed.definition;
+                const definition = property.nullable === false && !parsed.notNull ? `${declared} NOT NULL` : declared;
+                definitions.set(property.id, definition);
+              }
+              property.comment ??= parsed?.comment;
+              const draftProperty = draftElement?.properties.find((item) => item.id === property.id);
+              if (draftProperty) draftProperty.comment ??= property.comment;
+            }
+          }
+        };
+        apply(this.originalNodeTypeList, this.nodeTypeList, metadata?.nodes);
+        apply(this.originalEdgeTypeList, this.edgeTypeList, metadata?.edges);
+        this.originalPropertyDefinitions = definitions;
+        this.canvasRevision += 1;
+        if (this.originalNodeTypeList.some(missingComment) || this.originalEdgeTypeList.some(missingComment)) {
+          this.commentReadError = '';
+        }
+      });
+    } catch (error) {
+      if (isCurrent()) {
+        runInAction(() => {
+          this.originalComment ??= catalogComment;
+          this.comment ??= this.originalComment;
+          this.commentReadError = error instanceof Error ? error.message : '';
+        });
+      }
+    } finally {
+      if (isCurrent()) runInAction(() => (this.loadingComments = false));
+    }
+  };
 
-    if (version !== this.loadVersion || this.abort.signal.aborted) return;
-    runInAction(() => {
-      this.savedLayout = savedLayout;
-      this.updateNodeTypeList(nodeTypes);
-      this.updateEdgeTypeList(edgeTypes);
-      this.originalNodeTypeList = cloneDeep(nodeTypes);
-      this.originalEdgeTypeList = cloneDeep(edgeTypes);
-    });
+  updateComment = (comment: string) => {
+    this.comment = comment;
+  };
+
+  acceptSavedGraphType = (state: {
+    graphTypeName: string;
+    comment?: string;
+    nodeTypeList: INodeTypeItem[];
+    edgeTypeList: IEdgeTypeItem[];
+    propertyDefinitions?: ReadonlyMap<string, string>;
+  }) => {
+    // Capture only the state represented by the successful statement. Keep the user's desired draft.
+    this.originalNodeTypeList = cloneDeep(state.nodeTypeList);
+    this.originalEdgeTypeList = cloneDeep(state.edgeTypeList);
+    this.originalComment = state.comment;
+    this.originalPropertyDefinitions = state.propertyDefinitions ?? new Map();
+    this.updateGraphTypeName(state.graphTypeName);
   };
 
   get nodeTypeLabeMap() {
@@ -143,7 +264,7 @@ class SchemaStore {
   };
 
   transformGrapTypeByDDL = async (graphType: string): Promise<[INodeTypeItem[], IEdgeTypeItem[]]> => {
-    const gql = `CALL describe_graph_type("${graphType}") RETURN *`;
+    const gql = `CALL describe_graph_type("${escapeStringLiteral(graphType)}") RETURN *`;
     const res = await this.services.execute<GQLResult<DescGraphTypeResult>>(gql, { signal: this.abort.signal });
     if (res.code === 0) {
       const nodeTypes: INodeTypeItem[] = [];
@@ -155,6 +276,7 @@ class SchemaStore {
             new INodeTypeItem({
               name: type_name,
               labels,
+              comment: readStructuredComment(item.comment),
               properties: [],
             })
           );
@@ -169,6 +291,7 @@ class SchemaStore {
                 dstNode: nodeTypes.find((node) => node.name === info.dstNodeName),
                 direction: info.direction,
                 labels,
+                comment: readStructuredComment(item.comment),
                 properties: [],
                 multiEdgeKeyMode:
                   multiEdgeKeyInfo === 'Unique'
@@ -191,7 +314,7 @@ class SchemaStore {
       ]);
       return [updatedNodeTypes, updatedEdgeTypes];
     }
-    return [[], []];
+    throw new Error(res.message);
   };
 
   transformGrapTypeBySketch = async (sketchId: number) => {
@@ -202,7 +325,9 @@ class SchemaStore {
     if (res.code === 0) {
       const sketchItem = res.data?.item;
       if (!sketchItem) return;
-      const schemaData: { nodes: INodeTypeItem[]; edges: IEdgeTypeItem[] } = JSON.parse(sketchItem.schema);
+      const schemaData: { comment?: string; nodes: INodeTypeItem[]; edges: IEdgeTypeItem[] } = JSON.parse(
+        sketchItem.schema
+      );
       const nodeTypes: INodeTypeItem[] = schemaData.nodes.map((node) => new INodeTypeItem(node));
       const edgeTypes: IEdgeTypeItem[] = schemaData.edges.map((edge) => {
         const edgeItem = new IEdgeTypeItem(edge);
@@ -211,6 +336,7 @@ class SchemaStore {
         return edgeItem;
       });
       this.updateGraphTypeName(sketchItem.name);
+      this.updateComment(schemaData.comment ?? '');
       this.updateNodeTypeList(nodeTypes);
       this.updateEdgeTypeList(edgeTypes);
     }
@@ -221,7 +347,7 @@ class SchemaStore {
     graphTypeName = this.graphtypeName
   ): Promise<INodeTypeItem[]> => {
     const nodePropertyGql = [
-      `LET gtn = "${graphTypeName}"`,
+      `LET gtn = "${escapeStringLiteral(graphTypeName ?? '')}"`,
       `CALL describe_graph_type(gtn) YIELD entity_type, type_name filter where entity_type = "Node"`,
       `CALL describe_node_type(gtn, type_name)`,
       `RETURN *`,
@@ -244,7 +370,8 @@ class SchemaStore {
               decimalScale,
               isPrimaryKey: item.primary_key === 'Y',
               nullable: item.nullable,
-              default: item.default,
+              default: item.default === 'NULL' ? undefined : item.default,
+              comment: readStructuredComment(item.comment),
               itemType,
               keyType,
               valueType,
@@ -253,7 +380,7 @@ class SchemaStore {
           });
         }
       });
-    }
+    } else throw new Error(res.message);
     return nodeTypes;
   };
 
@@ -262,7 +389,7 @@ class SchemaStore {
     graphTypeName = this.graphtypeName
   ): Promise<IEdgeTypeItem[]> => {
     const edgePropertyGql = [
-      `LET gtn = "${graphTypeName}"`,
+      `LET gtn = "${escapeStringLiteral(graphTypeName ?? '')}"`,
       `CALL describe_graph_type(gtn) YIELD entity_type, type_name filter where entity_type = "Edge"`,
       `CALL describe_edge_type(gtn, type_name)`,
       `RETURN *`,
@@ -285,7 +412,8 @@ class SchemaStore {
               decimalScale,
               multiEdgeKey: item.multi_edge_key === 'Y',
               nullable: item.nullable,
-              default: item.default,
+              default: item.default === 'NULL' ? undefined : item.default,
+              comment: readStructuredComment(item.comment),
               itemType,
               keyType,
               valueType,
@@ -294,7 +422,7 @@ class SchemaStore {
           });
         }
       });
-    }
+    } else throw new Error(res.message);
     return edgeTypes;
   };
 

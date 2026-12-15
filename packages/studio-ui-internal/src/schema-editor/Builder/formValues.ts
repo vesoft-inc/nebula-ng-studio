@@ -20,6 +20,7 @@ export const getPropertyFormValues = (property: IProperty): IProperty => ({ ...p
 export const getNodeTypeFormValues = (node: INodeTypeItem) => ({
   id: node.id,
   name: node.name,
+  comment: node.comment,
   labels: node.labels.slice(),
   style: { ...node.style },
   properties: node.properties.map(getPropertyFormValues),
@@ -28,6 +29,7 @@ export const getNodeTypeFormValues = (node: INodeTypeItem) => ({
 export const getEdgeTypeFormValues = (edge: IEdgeTypeItem) => ({
   id: edge.id,
   name: edge.name,
+  comment: edge.comment,
   labels: edge.labels.slice(),
   style: { ...edge.style },
   properties: edge.properties.map(getPropertyFormValues),
