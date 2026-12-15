@@ -1,7 +1,7 @@
 // Barrel-free imports (`./identifier`) keep this module free of the React/MUI side of the
 // `shared` helpers, so it stays unit-testable.
 import { EdgeDirectionType, GraphEntityType, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
-import { extractEdgeByEdgeTypeName } from '@vesoft-inc/studio-core/graph';
+import { escapeStringLiteral, extractEdgeByEdgeTypeName } from '@vesoft-inc/studio-core/graph';
 import type { DescGraphTypeResult, DescNodeTypeResult, DescEdgeTypeResult } from '@vesoft-inc/studio-core/contracts';
 import { handleKeyword } from './identifier';
 import { parseInt64Value } from '../parseInt64Value';
@@ -141,8 +141,7 @@ export const isNullLike = (value: string | null | undefined) => {
 
 export const isIntegerPropertyType = (dataType: PropertyDataType) => INTEGER_TYPES.has(dataType);
 
-export const escapeStringLiteral = (value: string) =>
-  value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+export { escapeStringLiteral };
 
 /** Builds the right-hand side literal of a property assignment. */
 export const encodePropertyLiteral = (value: string | null | undefined, dataType: PropertyDataType): string => {

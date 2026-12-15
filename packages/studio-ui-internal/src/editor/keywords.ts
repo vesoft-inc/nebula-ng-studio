@@ -43,6 +43,7 @@ export const GQL_KEYWORDS = [
   'CLOSE',
   'COALESCE',
   'COLLECT',
+  'COMMENT',
   'COMMIT',
   'CONSTRAINT',
   'CONSTANT',
