@@ -47,7 +47,10 @@ const sessionDependencies: NonNullable<CommonStore['deps']> = {
   onLogout: handleLogout,
 };
 commonStore.attach(sessionDependencies);
-schemaStore.attach({ getCurrentSchemaPath: () => commonStore.userInfo?.curSchemaPath });
+schemaStore.attach({
+  getCurrentSchemaPath: () => commonStore.userInfo?.curSchemaPath,
+  getCoreVersion: () => commonStore.userInfo?.coreVersion,
+});
 
 /** Installed by the application bootstrap, with the same lifetime as its router. */
 export function bindSessionLifecycle(navigate: (path: string) => void) {

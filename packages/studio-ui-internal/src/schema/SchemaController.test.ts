@@ -99,6 +99,293 @@ describe('SchemaStore session reaction', () => {
 });
 
 describe('catalog request isolation', () => {
+  it('loads comments in each visible list query and discards the DDL after parsing', async () => {
+    const execute = vi.fn().mockImplementation(async (gql: string) => {
+      if (gql === 'SHOW VERSION') return { code: 0, data: { tables: [{ version: '5.4.0' }] } };
+      if (gql.includes('show_create_graph_type(graph_type)'))
+        return {
+          code: 0,
+          data: {
+            tables: [
+              {
+                graph_type: 'a',
+                create_graph_type_statement:
+                  'CREATE GRAPH TYPE a AS { NODE n ({id INT64}) COMMENT "nested" } COMMENT "Type"',
+              },
+              {
+                graph_type: 'b',
+                comment: '',
+                create_graph_type_statement: 'CREATE GRAPH TYPE b AS {} COMMENT "stale"',
+              },
+              { graph_type: 'c', create_graph_type_statement: 'CREATE GRAPH TYPE c AS {' },
+            ],
+          },
+        };
+      if (gql.includes('show_create_graph(name)'))
+        return {
+          code: 0,
+          data: {
+            tables: [
+              { name: 'a', index_cnt: 3, create_graph_statement: 'CREATE GRAPH a TYPED a COMMENT "Graph"' },
+              { name: 'b', index_cnt: 0, create_graph_statement: 'CREATE GRAPH b TYPED b' },
+              { name: 'c', index_cnt: 0, create_graph_statement: null },
+            ],
+          },
+        };
+      return { code: 0, data: { tables: [] } };
+    });
+    const store = new SchemaStore({ execute });
+    const releaseTypes = store.observeCardList('graph-types');
+    const releaseGraphs = store.observeCardList('graphs');
+    try {
+      await Promise.all([store.updateGraphTypesBySchema(), store.updateGraphsBySchema()]);
+      expect(store.currentSchema.graphTypes.map((row) => row.comment)).toEqual(['Type', '', undefined]);
+      expect(store.currentSchema.graphs.map((row) => row.comment)).toEqual(['Graph', '', undefined]);
+      expect(store.currentSchema.graphTypes[0]).not.toHaveProperty('create_graph_type_statement');
+      expect(store.currentSchema.graphs[0]).not.toHaveProperty('create_graph_statement');
+      expect(store.currentSchema.graphs[0].index_cnt).toBe(3);
+      expect(await store.getGraphTypeComment('a')).toBe('Type');
+      expect(await store.getGraphComment('b')).toBe('');
+      expect(execute).toHaveBeenCalledTimes(3);
+      releaseGraphs();
+      releaseTypes();
+      await Promise.all([store.updateGraphTypesBySchema(), store.updateGraphsBySchema()]);
+      expect(execute.mock.calls.slice(3).map(([query]) => query)).toEqual([
+        'SHOW GRAPH TYPES',
+        expect.stringMatching(/^call show_graphs\(\)(?!.*show_create)/),
+      ]);
+    } finally {
+      store.destroy();
+    }
+  });
+
+  it('keeps the catalog available when the batch DDL procedure is denied', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({ code: 1, message: 'denied' })
+      .mockResolvedValueOnce({ code: 0, data: { tables: [{ graph_type: 'books' }] } })
+      .mockResolvedValueOnce({
+        code: 0,
+        data: { tables: [{ create_graph_type_statement: 'CREATE GRAPH TYPE books AS {} COMMENT "Books"' }] },
+      });
+    const store = new SchemaStore({ execute });
+    store.commentSupport = 'supported';
+    const release = store.observeCardList('graph-types');
+    try {
+      await store.updateGraphTypesBySchema();
+      expect(execute.mock.calls[0][1].errTip).toBe(false);
+      expect(execute.mock.calls[1][0]).toBe('SHOW GRAPH TYPES');
+      expect(store.currentSchema.graphTypes[0].comment).toBeUndefined();
+      expect(await store.getGraphTypeComment('books')).toBe('Books');
+      expect(execute).toHaveBeenCalledTimes(3);
+    } finally {
+      release();
+      store.destroy();
+    }
+  });
+
+  it('does not let a pending sidebar refresh erase a newer card comment', async () => {
+    let resolve!: (value: object) => void;
+    const execute = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise((done) => {
+          resolve = done;
+        })
+      )
+      .mockResolvedValue({ code: 0, data: { tables: [{ name: 'book', comment: 'Fresh' }] } });
+    const store = new SchemaStore({ execute });
+    store.commentSupport = 'supported';
+    const sidebar = store.updateGraphsBySchema();
+    const release = store.observeCardList('graphs');
+    try {
+      await store.updateGraphsBySchema();
+      resolve({ code: 0, data: { tables: [{ name: 'book' }] } });
+      await sidebar;
+      expect(store.currentSchema.graphs[0].comment).toBe('Fresh');
+    } finally {
+      release();
+      store.destroy();
+    }
+  });
+
+  it('keeps comments returned by graph and graph type lists without fetching DDL', async () => {
+    const graph = {
+      name: 'people',
+      graph_type: 'person',
+      schema: '/one',
+      owner: '',
+      index_cnt: 0,
+      comment: 'Graph notes',
+    };
+    const graphType = { graph_type: 'person', schema: '/one', owner: '', comment: '' };
+    const execute = vi.fn().mockImplementation(async (gql: string) => ({
+      code: 0,
+      data: { tables: gql === 'SHOW GRAPH TYPES' ? [graphType] : [graph] },
+    }));
+    const store = new SchemaStore({ execute });
+    store.commentSupport = 'supported';
+    try {
+      await Promise.all([store.updateGraphTypesBySchema(), store.updateGraphsBySchema()]);
+      expect(store.currentSchema.graphs[0]).toMatchObject({ graph: 'people', comment: 'Graph notes', index_cnt: 0 });
+      expect(await store.getGraphComment('people')).toBe('Graph notes');
+      expect(await store.getGraphTypeComment('person')).toBe('');
+      expect(execute).toHaveBeenCalledTimes(2);
+    } finally {
+      store.destroy();
+    }
+  });
+
+  it('caches missing comments after an on-demand read, including confirmed empty comments', async () => {
+    const execute = vi.fn().mockImplementation(async (gql: string) => ({
+      code: 0,
+      data: {
+        tables:
+          gql === 'SHOW CREATE GRAPH TYPE `person`'
+            ? [{ create_graph_type_statement: 'CREATE GRAPH TYPE person AS {} COMMENT "Type notes"' }]
+            : [{ create_graph_statement: 'CREATE GRAPH people :: person' }],
+      },
+    }));
+    const store = new SchemaStore({ execute });
+    store.updateCurrentSchame({
+      graphTypes: [{ graph_type: 'person', schema: '/one', owner: '', entities: [] }],
+      graphs: [{ graph: 'people', graph_type: 'person', schema: '/one', owner: '', index_cnt: 0 }],
+    });
+    try {
+      await Promise.all([store.getGraphTypeComment('person'), store.getGraphComment('people')]);
+      expect(store.currentSchema.graphTypes[0].comment).toBe('Type notes');
+      expect(store.currentSchema.graphs[0].comment).toBe('');
+      expect(await store.getGraphTypeComment('person')).toBe('Type notes');
+      expect(await store.getGraphComment('people')).toBe('');
+      expect(execute).toHaveBeenCalledTimes(2);
+      await store.alterGraphComment('people', 'Saved notes');
+      expect(store.currentSchema.graphs[0].comment).toBe('Saved notes');
+      expect(await store.getGraphComment('people')).toBe('Saved notes');
+      expect(execute).toHaveBeenCalledTimes(3);
+    } finally {
+      store.destroy();
+    }
+  });
+
+  it('reuses the login version for both supported and older connections without querying Graphd', async () => {
+    const execute = vi.fn();
+    const store = new SchemaStore({ execute });
+    let version = 'v5.4.0, Build Time: Jan 1';
+    store.attach({ getCurrentSchemaPath: () => undefined, getCoreVersion: () => version });
+    try {
+      expect(await store.loadCommentSupport()).toBe('supported');
+      store.updateCurrentSchame({ path: '/two' });
+      expect(await store.loadCommentSupport()).toBe('supported');
+      store.reset();
+      version = '5.3.9';
+      expect(await store.loadCommentSupport()).toBe('unsupported');
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      store.destroy();
+    }
+  });
+
+  it('shares a version probe across reads and schema switches, then rechecks after reconnecting', async () => {
+    const execute = vi.fn().mockResolvedValue({ code: 0, data: { tables: [{ version: '5.4.0, Build Time: Jan 1' }] } });
+    const store = new SchemaStore({ execute });
+    try {
+      await expect(Promise.all([store.loadCommentSupport(), store.loadCommentSupport()])).resolves.toEqual([
+        'supported',
+        'supported',
+      ]);
+      store.updateCurrentSchame({ path: '/two' });
+      expect(await store.loadCommentSupport()).toBe('supported');
+      expect(execute).toHaveBeenCalledTimes(1);
+      store.reset();
+      execute
+        .mockResolvedValueOnce({ code: 1 })
+        .mockResolvedValueOnce({ code: 0, data: { tables: [{ version: '5.3.9' }] } });
+      expect(await store.loadCommentSupport()).toBe('unavailable');
+      expect(await store.loadCommentSupport()).toBe('unsupported');
+      expect(execute).toHaveBeenCalledTimes(3);
+    } finally {
+      store.destroy();
+    }
+  });
+
+  it('shares on-demand graph metadata and expires the read when a comment is written', async () => {
+    let finishRead!: (value: object) => void;
+    const execute = vi.fn().mockResolvedValue({ code: 0 });
+    execute.mockReturnValueOnce(new Promise((resolve) => (finishRead = resolve)));
+    const store = new SchemaStore({ execute });
+    store.updateCurrentSchame({
+      graphs: [{ graph: 'people', graph_type: 't', schema: '/one', owner: '', index_cnt: 0 }],
+    });
+    try {
+      const reads = [store.getGraphComment('people'), store.getGraphComment('people')];
+      const results = Promise.allSettled(reads);
+      expect(execute).toHaveBeenCalledTimes(1);
+      await store.alterGraphComment('people', '');
+      expect(execute.mock.calls[1][0]).toBe('ALTER GRAPH `people` COMMENT ""');
+      finishRead({ code: 0, data: { tables: [{ create_graph_statement: 'CREATE GRAPH people :: t COMMENT "old"' }] } });
+      for (const result of await results) {
+        expect(result).toMatchObject({ status: 'rejected', reason: { name: 'AbortError' } });
+      }
+      expect(await store.getGraphComment('people')).toBe('');
+      expect(store.currentSchema.graphs[0].comment).toBe('');
+      await store.createGraph('team', 'org', '  项目 "A"\\Docs\n主管');
+      expect(execute.mock.calls[2][0]).toBe('CREATE GRAPH `team` :: `org` COMMENT "  项目 \\"A\\"\\\\Docs\\n主管"');
+    } finally {
+      store.destroy();
+    }
+  });
+
+  it('saves graph type comments independently, expires pending DDL and caches only successful writes', async () => {
+    let finishRead!: (value: object) => void;
+    const execute = vi.fn().mockResolvedValue({ code: 0 });
+    execute.mockReturnValueOnce(new Promise((resolve) => (finishRead = resolve)));
+    const store = new SchemaStore({ execute });
+    store.updateCurrentSchame({
+      graphTypes: [{ graph_type: 'people', schema: '/one', owner: '', entities: [] }],
+      graphs: [{ graph: 'people', graph_type: 'people', schema: '/one', owner: '', index_cnt: 0, comment: 'Graph' }],
+    });
+    try {
+      const pending = store.getGraphTypeComment('people');
+      const note = '  "People"\\Docs\n成员';
+      await store.alterGraphTypeComment('people', note);
+      expect(execute.mock.calls[1][0]).toBe('ALTER GRAPH TYPE `people` COMMENT "  \\"People\\"\\\\Docs\\n成员"');
+      finishRead({ code: 0, data: { tables: [{ create_graph_type_statement: 'CREATE GRAPH TYPE people AS {}' }] } });
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(await store.getGraphTypeComment('people')).toBe(note);
+      execute.mockResolvedValueOnce({ code: 1, message: 'Denied' });
+      await store.alterGraphTypeComment('people', '');
+      expect(await store.getGraphTypeComment('people')).toBe(note);
+      await store.alterGraphTypeComment('people', '');
+      expect(execute.mock.calls[3][0]).toBe('ALTER GRAPH TYPE `people` COMMENT ""');
+      expect(await store.getGraphTypeComment('people')).toBe('');
+      expect(await store.getGraphComment('people')).toBe('Graph');
+      expect(execute).toHaveBeenCalledTimes(4);
+    } finally {
+      store.destroy();
+    }
+  });
+
+  it('keeps temporary graph comments read-only and rejects late reads from a previous schema', async () => {
+    let finishRead!: (value: object) => void;
+    const execute = vi.fn().mockReturnValueOnce(new Promise((resolve) => (finishRead = resolve)));
+    const store = new SchemaStore({ execute });
+    try {
+      store.updateCurrentSchame({ path: '/one' });
+      const first = store.getGraphComment('#sample').catch((error: Error) => error.name);
+      expect(execute.mock.calls[0][0]).toBe('SHOW CREATE GRAPH #sample');
+      await expect(store.alterGraphComment('#sample', 'new')).rejects.toThrow('read-only');
+      expect(execute).toHaveBeenCalledOnce();
+      store.updateCurrentSchame({ path: '/two' });
+      finishRead({
+        code: 0,
+        data: { tables: [{ create_graph_statement: 'CREATE TEMPORARY GRAPH #sample TYPED {}' }] },
+      });
+      expect(await first).toBe('AbortError');
+    } finally {
+      store.destroy();
+    }
+  });
+
   it.each(['success', 'failure'])('ignores a late graph-list %s from before creation', async (outcome) => {
     let finish!: (value: unknown) => void;
     let fail!: (error: Error) => void;

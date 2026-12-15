@@ -1,5 +1,6 @@
 import { GQLResult, GraphEntityType, type ServerResponse } from '@vesoft-inc/studio-core/contracts';
 import { safeArray } from '@vesoft-inc/studio-core';
+import { handleKeyword, readGraphComment, readGraphTypeComments } from '@vesoft-inc/studio-core/graph';
 import {
   DescEdgeTypeResult,
   DescNodeTypeResult,
@@ -13,9 +14,33 @@ import {
 } from './types';
 import type { SchemaServices } from './services';
 import { action, makeAutoObservable, observable, reaction, runInAction, type IReactionDisposer } from 'mobx';
+import { commentClause, graphReference, isTemporaryGraph } from './comments';
 
-type SchemaStoreDeps = { getCurrentSchemaPath: () => string | undefined };
+type SchemaStoreDeps = {
+  getCurrentSchemaPath: () => string | undefined;
+  getCoreVersion?: () => string | undefined;
+};
 type MetadataCollection = 'schemas' | 'current-schema' | 'graph-types' | 'graphs';
+type CardCollection = 'graph-types' | 'graphs';
+type GraphRow = Omit<GraphItem, 'graph'> & { name: string };
+
+function commentSupportFor(version: unknown) {
+  const match = typeof version === 'string' && /^\s*v?(\d+)\.(\d+)\.\d+(?=$|[\s,+-])/.exec(version);
+  if (!match) return undefined;
+  const major = Number(match[1]);
+  return major > 5 || (major === 5 && Number(match[2]) >= 4) ? 'supported' : 'unsupported';
+}
+
+function catalogComment(comment: string | undefined, ddl: unknown, collection: CardCollection) {
+  if (typeof comment === 'string') return comment;
+  if (typeof ddl !== 'string') return undefined;
+  try {
+    return collection === 'graph-types' ? readGraphTypeComments(ddl).comment : readGraphComment(ddl);
+  } catch {
+    // An unreadable row can still be retried through its dialog.
+    return undefined;
+  }
+}
 
 const emptyCurrentSchema = (): NebulaSchema =>
   ({
@@ -36,6 +61,7 @@ export default class SchemaStore {
   };
   currentSchema: NebulaSchema = emptyCurrentSchema();
   loading = true;
+  commentSupport: 'unknown' | 'supported' | 'unsupported' | 'unavailable' = 'unknown';
 
   get currentSchemaPath() {
     return this.deps?.getCurrentSchemaPath() ?? this.currentSchema.path;
@@ -46,6 +72,9 @@ export default class SchemaStore {
   private schemaSwitchQueue: Promise<void> = Promise.resolve();
   private pendingSchemaSwitches = 0;
   private abort = new AbortController();
+  private sessionAbort = new AbortController();
+  private versionRequest?: Promise<typeof this.commentSupport>;
+  private cardLists: Record<CardCollection, number> = { 'graph-types': 0, graphs: 0 };
   private metadataRequests = new Map<string, Promise<ServerResponse<object>>>();
   private metadataVersions: Record<MetadataCollection, number> = {
     schemas: 0,
@@ -57,7 +86,14 @@ export default class SchemaStore {
   constructor(public readonly services: SchemaServices) {
     makeAutoObservable<
       this,
-      'abort' | 'schemaSwitchQueue' | 'sessionGeneration' | 'metadataRequests' | 'metadataVersions'
+      | 'abort'
+      | 'schemaSwitchQueue'
+      | 'sessionGeneration'
+      | 'sessionAbort'
+      | 'versionRequest'
+      | 'cardLists'
+      | 'metadataRequests'
+      | 'metadataVersions'
     >(this, {
       selectedKeys: observable.shallow,
       deps: false,
@@ -65,6 +101,9 @@ export default class SchemaStore {
       currentSchemaPath: false,
       services: false,
       abort: false,
+      sessionAbort: false,
+      versionRequest: false,
+      cardLists: false,
       schemaSwitchQueue: false,
       sessionGeneration: false,
       metadataRequests: false,
@@ -90,6 +129,10 @@ export default class SchemaStore {
     this.abort.abort();
     this.metadataRequests.clear();
     this.abort = new AbortController();
+    this.sessionAbort.abort();
+    this.sessionAbort = new AbortController();
+    this.versionRequest = undefined;
+    this.commentSupport = 'unknown';
     this.reactionDisposer?.();
     this.reactionDisposer = undefined;
     this.schemas.clear();
@@ -105,6 +148,42 @@ export default class SchemaStore {
     this.reactionDisposer?.();
     this.reactionDisposer = undefined;
     this.abort.abort();
+    this.sessionAbort.abort();
+  };
+
+  /** Studio Server already probes Graphd at login. Standalone hosts may need a query. */
+  loadCommentSupport = (): Promise<typeof this.commentSupport> => {
+    if (this.commentSupport === 'supported' || this.commentSupport === 'unsupported')
+      return Promise.resolve(this.commentSupport);
+    if (this.versionRequest) return this.versionRequest;
+    const sessionSupport = commentSupportFor(this.deps?.getCoreVersion?.());
+    if (sessionSupport) {
+      this.commentSupport = sessionSupport;
+      return Promise.resolve(sessionSupport);
+    }
+    const { signal } = this.sessionAbort;
+    const probe = async () => {
+      let support: 'supported' | 'unsupported' | 'unavailable' = 'unavailable';
+      try {
+        const response = await this.services.execute<GQLResult<{ version: string }>>('SHOW VERSION', {
+          signal,
+          errTip: false,
+        });
+        if (response.code === 0) support = commentSupportFor(response.data?.tables?.[0]?.version) ?? 'unavailable';
+      } catch {
+        // An unavailable version check can be retried without reconnecting.
+      }
+      if (signal.aborted) return 'unknown' as const;
+      runInAction(() => {
+        this.commentSupport = support;
+      });
+      return support;
+    };
+    const request = probe().finally(() => {
+      if (this.versionRequest === request) this.versionRequest = undefined;
+    });
+    this.versionRequest = request;
+    return request;
   };
 
   bindSchemaReaction = () => {
@@ -139,7 +218,8 @@ export default class SchemaStore {
   /** Share only pending metadata reads, including reads requested by sibling views. */
   private readMetadata = <T extends object>(
     gql: string,
-    collection: MetadataCollection
+    collection: MetadataCollection,
+    errTip?: boolean
   ): Promise<ServerResponse<T>> => {
     const generation = this.generation;
     const version = this.metadataVersions[collection];
@@ -151,7 +231,7 @@ export default class SchemaStore {
         throw new DOMException('Metadata changed while the request was pending', 'AbortError');
     };
     const request = this.services
-      .execute<T>(gql, { signal: this.abort.signal })
+      .execute<T>(gql, { signal: this.abort.signal, ...(errTip === undefined ? {} : { errTip }) })
       .finally(() => {
         if (this.metadataRequests.get(key) === request) this.metadataRequests.delete(key);
       })
@@ -211,31 +291,115 @@ export default class SchemaStore {
 
   getGraphTypes = async () => (await this.queryGraphTypes()).graphTypes;
 
+  /** The sidebar and creation dialogs refresh the same rows as any mounted cards. */
+  observeCardList = (collection: CardCollection) => {
+    this.cardLists[collection]++;
+    return () => {
+      this.cardLists[collection]--;
+    };
+  };
+
+  private readCardMetadata = async <T extends object>(collection: CardCollection, gql: string, fallback: string) => {
+    const { signal } = this.abort;
+    const version = this.metadataVersions[collection];
+    try {
+      const response = await this.readMetadata<GQLResult<T>>(gql, collection, false);
+      if (response.code === 0 && Array.isArray(response.data?.tables)) return response;
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') throw error;
+    }
+    // A connection may allow listing objects but deny reading their DDL.
+    signal.throwIfAborted();
+    if (version !== this.metadataVersions[collection]) throw new DOMException('Metadata changed', 'AbortError');
+    return this.readMetadata<GQLResult<T>>(fallback, collection);
+  };
+
   /**
    * `SHOW GRAPH TYPES` plus whether it succeeded. The success flag matters for the
    * layout sweep: an empty list from a failed query must not be read as "every
    * graph type is gone".
    */
-  queryGraphTypes = async () => {
+  queryGraphTypes = async (withComments = false) => {
     const gql = `SHOW GRAPH TYPES`;
-    const res = await this.readMetadata<GQLResult<GraphType>>(gql, 'graph-types');
-    return { graphTypes: (res.data?.tables || []) as GraphType[], ok: res.code === 0, response: res };
+    type Row = GraphType & { create_graph_type_statement?: string };
+    const res = withComments
+      ? await this.readCardMetadata<Row>(
+          'graph-types',
+          'call show_graph_types() optional call show_create_graph_type(graph_type) yield create_graph_type_statement return *',
+          gql
+        )
+      : await this.readMetadata<GQLResult<Row>>(gql, 'graph-types');
+    const graphTypes = (res.data?.tables || []).map(({ create_graph_type_statement, ...row }) => ({
+      ...row,
+      comment: catalogComment(row.comment, create_graph_type_statement, 'graph-types'),
+    }));
+    return { graphTypes, ok: res.code === 0, response: res };
   };
 
-  getCreateGraphTypeDDL = async (graphType: string) => {
-    const ngql = `SHOW CREATE GRAPH TYPE \`${graphType}\``;
-    const res = await this.services.execute<
-      GQLResult<{ graph_type_name: string; create_graph_type_statement: string }>
-    >(ngql, { signal: this.abort.signal });
-    const tableData = (res.data?.tables || []) as { graph_type_name: string; create_graph_type_statement: string }[];
-    return tableData?.[0]?.create_graph_type_statement;
+  private readCreateGraphType = (graphType: string, errTip?: boolean) =>
+    this.readMetadata<GQLResult<{ create_graph_type_statement: string }>>(
+      `SHOW CREATE GRAPH TYPE ${handleKeyword(graphType)}`,
+      'graph-types',
+      errTip
+    );
+
+  getCreateGraphTypeDDL = async (graphType: string) =>
+    (await this.readCreateGraphType(graphType)).data?.tables?.[0]?.create_graph_type_statement;
+
+  loadGraphTypeComments = async (graphType: string): Promise<ReturnType<typeof readGraphTypeComments>> => {
+    const { signal } = this.abort;
+    const response = await this.readCreateGraphType(graphType, false);
+    signal.throwIfAborted();
+    const ddl = response.data?.tables?.[0]?.create_graph_type_statement;
+    if (response.code !== 0 || typeof ddl !== 'string') throw new Error(response.message);
+    const comments = readGraphTypeComments(ddl);
+    runInAction(() => {
+      const item = this.currentSchema.graphTypes.find((item) => item.graph_type === graphType);
+      if (item) item.comment ??= comments.comment;
+    });
+    return comments;
+  };
+
+  getGraphTypeComment = async (graphType: string) => {
+    const comment = this.currentSchema.graphTypes.find((item) => item.graph_type === graphType)?.comment;
+    return typeof comment === 'string' ? comment : (await this.loadGraphTypeComments(graphType)).comment;
+  };
+
+  getGraphComment = async (graph: string) => {
+    const comment = this.currentSchema.graphs.find((item) => item.graph === graph)?.comment;
+    if (typeof comment === 'string') return comment;
+    const { signal } = this.abort;
+    const response = await this.readMetadata<GQLResult<{ create_graph_statement: string }>>(
+      `SHOW CREATE GRAPH ${graphReference(graph)}`,
+      'graphs',
+      false
+    );
+    signal.throwIfAborted();
+    const ddl = response.data?.tables?.[0]?.create_graph_statement;
+    if (response.code !== 0 || typeof ddl !== 'string') throw new Error(response.message);
+    const parsed = readGraphComment(ddl);
+    return runInAction(() => {
+      const item = this.currentSchema.graphs.find((item) => item.graph === graph);
+      if (item) item.comment ??= parsed;
+      return item?.comment ?? parsed;
+    });
+  };
+
+  invalidateGraphTypeMetadata = (graphType: string) => {
+    this.invalidateMetadata('graph-types', 'graphs');
+    const item = this.currentSchema.graphTypes.find((item) => item.graph_type === graphType);
+    if (item) item.comment = undefined;
   };
 
   updateGraphTypesBySchema = async () => {
     const generation = this.generation;
     const version = this.metadataVersions['graph-types'];
-    const { graphTypes, ok, response } = await this.queryGraphTypes();
+    const cards = this.cardLists['graph-types'] > 0;
+    const withComments = cards && (await this.loadCommentSupport()) === 'supported';
     if (generation !== this.generation || version !== this.metadataVersions['graph-types']) return;
+    const { graphTypes, ok, response } = await this.queryGraphTypes(withComments);
+    if (generation !== this.generation || version !== this.metadataVersions['graph-types']) return;
+    if (!cards && this.cardLists['graph-types']) return response;
     this.updateCurrentSchame({
       graphTypes,
     });
@@ -260,10 +424,35 @@ export default class SchemaStore {
       .catch(() => {});
   };
 
-  private queryGraphs = () => {
-    const gql =
-      'call show_graphs() yield name as gn,graph_type,`schema` AS sa, owner optional call show_indexes(gn) return gn as graph_name, graph_type, sa, owner, count(name) as index_cnt group by graph_name, graph_type, sa ,owner next return graph_name as "graph",  graph_type, sa as "schema", owner, index_cnt';
-    return this.readMetadata<GQLResult<GraphItem>>(gql, 'graphs');
+  private queryGraphs = async (withComments = false) => {
+    if (this.commentSupport !== 'supported') {
+      const gql =
+        'call show_graphs() yield name as gn,graph_type,`schema` AS sa, owner optional call show_indexes(gn) return gn as graph_name, graph_type, sa, owner, count(name) as index_cnt group by graph_name, graph_type, sa ,owner next return graph_name as "graph",  graph_type, sa as "schema", owner, index_cnt';
+      return this.readMetadata<GQLResult<GraphItem>>(gql, 'graphs');
+    }
+    // Keep optional catalog fields, including comment, while counting each graph's indexes.
+    const base =
+      'call show_graphs() call { call show_indexes(name) yield name as index_name return count(index_name) as index_cnt }';
+    const gql = base + ' return *';
+    type Row = GraphRow & { create_graph_statement?: string };
+    const response = withComments
+      ? await this.readCardMetadata<Row>(
+          'graphs',
+          base + ' optional call show_create_graph(name) yield create_graph_statement return *',
+          gql
+        )
+      : await this.readMetadata<GQLResult<Row>>(gql, 'graphs');
+    return {
+      ...response,
+      data: response.data && {
+        ...response.data,
+        tables: response.data.tables?.map(({ name, create_graph_statement, ...item }) => ({
+          ...item,
+          graph: name,
+          comment: catalogComment(item.comment, create_graph_statement, 'graphs'),
+        })),
+      },
+    };
   };
 
   getGraphs = async () => ((await this.queryGraphs()).data?.tables || []) as GraphItem[];
@@ -271,9 +460,13 @@ export default class SchemaStore {
   updateGraphsBySchema = async () => {
     const generation = this.generation;
     const version = this.metadataVersions.graphs;
-    const response = await this.queryGraphs();
+    const cards = this.cardLists.graphs > 0;
+    const withComments = cards && (await this.loadCommentSupport()) === 'supported';
+    if (generation !== this.generation || version !== this.metadataVersions.graphs) return;
+    const response = await this.queryGraphs(withComments);
     const graphs = (response.data?.tables || []) as GraphItem[];
     if (generation !== this.generation || version !== this.metadataVersions.graphs) return;
+    if (!cards && this.cardLists.graphs) return response;
     this.updateCurrentSchame({
       graphs,
     });
@@ -419,11 +612,40 @@ export default class SchemaStore {
     return res;
   };
 
-  createGraph = async (graphName: string, graphType: string) => {
-    const generation = this.generation;
-    const ngql = `CREATE GRAPH \`${graphName}\` :: \`${graphType}\``;
-    const res = await this.services.execute<GQLResult>(ngql, { signal: this.abort.signal });
-    if (res.code === 0 && generation === this.generation) this.invalidateMetadata('graphs');
+  createGraph = async (graphName: string, graphType: string, comment?: string) => {
+    const { signal } = this.abort;
+    const gql = `CREATE GRAPH ${handleKeyword(graphName)} :: ${handleKeyword(graphType)}`;
+    const res = await this.services.execute<GQLResult>(comment ? `${gql} ${commentClause(comment)}` : gql, {
+      signal,
+      errTip: false,
+    });
+    signal.throwIfAborted();
+    if (res.code === 0) this.invalidateMetadata('graphs');
+    return res;
+  };
+
+  alterGraphTypeComment = (name: string, comment: string) => this.alterCatalogComment('GRAPH TYPE', name, comment);
+
+  alterGraphComment = (name: string, comment: string) => this.alterCatalogComment('GRAPH', name, comment);
+
+  private alterCatalogComment = async (kind: 'GRAPH TYPE' | 'GRAPH', name: string, comment: string) => {
+    if (kind === 'GRAPH' && isTemporaryGraph(name)) throw new Error('Temporary graph comments are read-only');
+    const { signal } = this.abort;
+    const res = await this.services.execute<GQLResult>(
+      `ALTER ${kind} ${handleKeyword(name)} ${commentClause(comment)}`,
+      { signal, errTip: false }
+    );
+    signal.throwIfAborted();
+    if (res.code === 0) {
+      runInAction(() => {
+        this.invalidateMetadata(kind === 'GRAPH TYPE' ? 'graph-types' : 'graphs');
+        const row =
+          kind === 'GRAPH TYPE'
+            ? this.currentSchema.graphTypes.find((item) => item.graph_type === name)
+            : this.currentSchema.graphs.find((item) => item.graph === name);
+        if (row) row.comment = comment;
+      });
+    }
     return res;
   };
 
