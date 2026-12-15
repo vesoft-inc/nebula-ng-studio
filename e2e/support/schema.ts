@@ -9,6 +9,54 @@ export const schemaNode = (page: Page, name: string) =>
     .locator('.react-flow__node')
     .filter({ has: page.getByText(name, { exact: true }) });
 
+export async function expectTitleComment(page: Page, name: string, value: string) {
+  const title = page.locator('.MuiBreadcrumbs-root').getByText(name, { exact: true });
+  // The text span can extend past the visible part of the breadcrumb.
+  await title.hover({ position: { x: 4, y: 6 } });
+  const tooltip = page.getByRole('tooltip');
+  if (value.trim()) {
+    const comment = tooltip.getByText(value, { exact: true });
+    await expect(comment).toBeVisible();
+    await expect(comment).toHaveCSS('white-space', 'pre-wrap');
+    const clipped = await title.evaluate((el) => el.parentElement!.scrollWidth > el.parentElement!.clientWidth);
+    if (clipped) {
+      const fullName = tooltip.getByText(name, { exact: true });
+      await expect(fullName).toBeVisible();
+      await expect(tooltip.getByRole('separator')).toBeVisible();
+      await expect(fullName).toHaveCSS('font-size', await comment.evaluate((el) => getComputedStyle(el).fontSize));
+    } else {
+      await expect(tooltip).toHaveText(value);
+    }
+  } else {
+    await expect(tooltip).toHaveText(name);
+  }
+  await expect(page.getByRole('button', { name: /^(Edit |Add |View )?Comment$/ })).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toBeHidden();
+}
+
+export async function setPropertyComment(page: Page, property: string, value: string) {
+  const name = 'More settings: ' + property;
+  const trigger = page.getByRole('button', { name, exact: true });
+  await trigger.click();
+  const settings = page.getByRole('dialog', { name, exact: true });
+  const comment = settings.getByRole('textbox', { name: 'Comment', exact: true });
+  const defaultValue = settings.getByRole('textbox', { name: 'Default Value' });
+  await expect(settings.getByRole('checkbox', { name: 'Allow null values' })).toBeVisible();
+  await expect(defaultValue).toBeVisible();
+  await comment.fill(value);
+  await expect(comment).toHaveValue(value);
+  await expect(comment).toHaveAttribute('rows', '1');
+  // The popover scales into view. Compare the inputs after their positions settle.
+  await expect(async () => {
+    const [left, right] = await Promise.all([defaultValue.boundingBox(), comment.boundingBox()]);
+    expect(right!.x).toBeGreaterThan(left!.x + left!.width);
+    expect(right!.y + right!.height / 2).toBeCloseTo(left!.y + left!.height / 2, 0);
+  }).toPass({ timeout: 2500 });
+  await comment.press('Escape');
+  await expect(settings).toBeHidden();
+}
+
 export async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
   await from.hover();
   const box = (await from.boundingBox())!;
@@ -50,6 +98,7 @@ type PropertyRow = {
   multi_edge_key?: 'Y' | 'N';
   nullable: boolean;
   default?: string;
+  comment?: string;
 };
 
 export const identifier: PropertyRow = {
@@ -128,7 +177,8 @@ export async function openTypeOnCanvas(page: Page, entity: 'node' | 'edge') {
   }
   // The SVG path, rather than the HTML edge label, handles React Flow clicks.
   const path = schemaCanvas(page).locator('.react-flow__edge-interaction');
-  await expect(path).toBeVisible();
+  // A horizontal SVG stroke has a zero-height box; the hit test below checks its actual visibility.
+  await expect(path).toBeAttached();
   const name = page.getByRole('textbox', { name: 'Edge Type Name' });
   await expect(async () => {
     const point = await path.evaluate((element) => {
