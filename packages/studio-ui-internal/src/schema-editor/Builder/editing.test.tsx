@@ -12,7 +12,11 @@ import SchemaStore from '../SchemaEditorState';
 import NodeTypeConfigModal from './NodeType/NodeTypeConfigModal';
 import EdgeTypeConfigModal from './EdgeType/EdgeTypeConfigModal';
 import VisualBuilder from './VisualBuilder/index';
-import { generateAlterGraphTypeGQL, generateCreateGraphTypeGQL } from './VisualBuilder/util';
+import {
+  generateAlterGraphTypeGQL,
+  generateAlterGraphTypeSteps,
+  generateCreateGraphTypeGQL,
+} from './VisualBuilder/util';
 import { CanvasStore } from './VisualBuilder/store';
 import { VisualEditorType } from '../../shared/constants';
 
@@ -195,6 +199,17 @@ describe('existing node editing', () => {
     const [key] = within(dialog).getAllByRole('textbox', { name: /propName/ });
     await user.clear(key);
     await user.type(key, 'person_id');
+    const fields = within(dialog);
+    const [keyType, newType] = fields.getAllByRole<HTMLInputElement>('combobox', { name: /propType/ });
+    expect(keyType.disabled).toBe(true);
+    expect(newType.disabled).toBe(false);
+    expect(fields.getByRole<HTMLButtonElement>('button', { name: 'delete: person_id' }).disabled).toBe(true);
+    expect(fields.getByRole<HTMLButtonElement>('button', { name: 'delete: id' }).disabled).toBe(false);
+    await user.click(fields.getAllByRole('button', { name: 'propertySettings' })[1]);
+    const settings = within(screen.getByRole('dialog', { name: 'propertySettings' }));
+    expect(settings.getByRole<HTMLInputElement>('checkbox', { name: 'nullable' }).disabled).toBe(false);
+    expect(settings.getByRole<HTMLInputElement>('textbox', { name: 'defaultValue' }).disabled).toBe(false);
+    await user.keyboard('{Escape}');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const node = mocks.schema.nodeTypeList[0];
@@ -282,6 +297,42 @@ describe('existing node editing', () => {
         .map((input) => (input as HTMLInputElement).value)
     ).toEqual(['id', 'email', 'phone']);
   });
+});
+
+describe('editing after a partial graph type save', () => {
+  it.each(['canvas', 'dialog'])(
+    'keeps the new property comment editable in the %s after ADD succeeds',
+    async (view) => {
+      mocks.catalog.commentSupport = 'supported';
+      const store = mocks.schema;
+      const node = store.nodeTypeList[0];
+      node.properties.push(new IProperty({ name: 'notes' }));
+      const user = userEvent.setup();
+      render(<Editor withCanvas={view === 'canvas'} />);
+      if (view === 'canvas') await user.click(screen.getByRole('button', { name: 'Open node' }));
+      const plan = () =>
+        generateAlterGraphTypeSteps(
+          { graphTypeName: 'people', nodeTypeList: store.originalNodeTypeList, edgeTypeList: [] },
+          { graphTypeName: 'renamed', nodeTypeList: [node], edgeTypeList: [] },
+          { requirePropertyComments: true }
+        );
+      const [add, rename] = plan();
+      expect(add.gql).toContain('ADD PROPERTIES');
+      expect(rename.gql).toContain('RENAME GRAPH TYPE');
+      act(() => store.acceptSavedGraphType(add.saved));
+      if (view === 'dialog') await user.click(screen.getByRole('button', { name: 'Edit node' }));
+      await user.click(screen.getAllByRole('button', { name: 'propertySettings' })[1]);
+      const settings = within(screen.getByRole('dialog', { name: 'propertySettings' }));
+      await user.type(settings.getByRole('textbox', { name: 'comment' }), 'after save');
+      await user.keyboard('{Escape}');
+      if (view === 'dialog') await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(node.properties[1].comment).toBe('after save'));
+      expect(plan().map(({ gql }) => gql)).toEqual([
+        expect.stringContaining('MODIFY PROPERTIES {`notes` STRING COMMENT "after save"}'),
+        rename.gql,
+      ]);
+    }
+  );
 });
 
 describe('existing edge editing', () => {

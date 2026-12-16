@@ -33,12 +33,27 @@ type CanvasSync = {
 
 const readStructuredComment = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
+type TypeItem = INodeTypeItem | IEdgeTypeItem;
+
+// A saved name may differ from the pending rename. Never replace an explicit edit, including a clear.
+function fillMissingComments(original: TypeItem[], draft: TypeItem[]) {
+  const byId = new Map(original.map((item) => [item.id, item]));
+  for (const item of draft) {
+    const saved = byId.get(item.id);
+    if (!saved) continue;
+    item.comment ??= saved.comment;
+    const comments = new Map(saved.properties.map((property) => [property.id, property.comment]));
+    for (const property of item.properties) property.comment ??= comments.get(property.id);
+  }
+}
+
 class SchemaStore {
   private loadVersion = 0;
   private abort = new AbortController();
   canvas?: CanvasSync;
   /** Schema edits request a sync; VisualBuilder performs it after rendering is allowed. */
   canvasRevision = 0;
+  savedRevision = 0;
   activeItem?: ActiveItemInfo;
   originalNodeTypeList: INodeTypeItem[] = [];
   originalEdgeTypeList: IEdgeTypeItem[] = [];
@@ -152,16 +167,10 @@ class SchemaStore {
         this.originalComment ??= catalogComment ?? metadata?.comment;
         this.comment ??= this.originalComment;
         const definitions = new Map(this.originalPropertyDefinitions);
-        const apply = (
-          original: (INodeTypeItem | IEdgeTypeItem)[],
-          draft: (INodeTypeItem | IEdgeTypeItem)[],
-          entities?: NonNullable<typeof metadata>['nodes']
-        ) => {
+        const apply = (original: TypeItem[], draft: TypeItem[], entities?: NonNullable<typeof metadata>['nodes']) => {
           for (const element of original) {
             const found = entities?.get(element.name);
             element.comment ??= found?.comment;
-            const draftElement = draft.find((item) => item.id === element.id);
-            if (draftElement) draftElement.comment ??= element.comment;
             for (const property of element.properties) {
               const parsed = found?.properties.get(property.name);
               if (parsed) {
@@ -175,10 +184,9 @@ class SchemaStore {
                 definitions.set(property.id, { definition, defaultExpression });
               }
               property.comment ??= parsed?.comment;
-              const draftProperty = draftElement?.properties.find((item) => item.id === property.id);
-              if (draftProperty) draftProperty.comment ??= property.comment;
             }
           }
+          fillMissingComments(original, draft);
         };
         apply(this.originalNodeTypeList, this.nodeTypeList, metadata?.nodes);
         apply(this.originalEdgeTypeList, this.edgeTypeList, metadata?.edges);
@@ -217,6 +225,9 @@ class SchemaStore {
     this.originalEdgeTypeList = cloneDeep(state.edgeTypeList);
     this.originalComment = state.comment;
     this.originalPropertyDefinitions = state.propertyDefinitions ?? new Map();
+    fillMissingComments(this.originalNodeTypeList, this.nodeTypeList);
+    fillMissingComments(this.originalEdgeTypeList, this.edgeTypeList);
+    this.savedRevision += 1;
     this.updateGraphTypeName(state.graphTypeName);
   };
 

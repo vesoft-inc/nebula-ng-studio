@@ -129,6 +129,21 @@ describe('schema comment DDL', () => {
     }
   );
 
+  it('carries confirmed empty comments through another checkpoint when the draft omits them', () => {
+    const original = schema();
+    const current = cloneDeep(original);
+    current.graphTypeName = 'Friends';
+    const notes = new IProperty({ name: 'notes' });
+    current.edgeTypeList[0].properties.push(notes);
+    const [added] = generateAlterGraphTypeSteps(original, current);
+    current.nodeTypeList[0].comment = 'another edit';
+    const [updated] = generateAlterGraphTypeSteps(added.saved, current);
+    expect(updated.saved.edgeTypeList[0].properties[1].comment).toBe('');
+    notes.nullable = false;
+    const [modified] = generateAlterGraphTypeSteps(updated.saved, current, { requirePropertyComments: true });
+    expect(modified.gql).toContain('MODIFY PROPERTIES {`notes` STRING NOT NULL}');
+  });
+
   it('rejects deleting and re-creating a property with the same name instead of dropping its data', () => {
     const original = schema();
     original.nodeTypeList[0].properties.push(new IProperty({ name: 'category', comment: 'old' }));

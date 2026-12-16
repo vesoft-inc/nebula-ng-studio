@@ -112,12 +112,14 @@ export function generateAlterGraphTypeSteps(
     const definitions = new Map<string, SavedPropertyDefinition>();
     const saved = cloneDeep(next);
     for (const entity of elements(saved)) {
-      if (!before.has(entity.id)) entity.comment ??= '';
+      // Only a newly created object has a known empty comment when no clause was sent.
+      const originalEntity = before.get(entity.id);
+      entity.comment ??= originalEntity ? originalEntity.comment : '';
       for (const property of entity.properties) {
         const originalProperty = originalProperties.get(property.id);
         const previous = original.propertyDefinitions?.get(property.id);
         definitions.set(property.id, generatePropertyDefinition(property, originalProperty, previous));
-        if (!originalProperty) property.comment ??= '';
+        property.comment ??= originalProperty ? originalProperty.comment : '';
       }
     }
     checkpoint = { ...saved, propertyDefinitions: definitions };

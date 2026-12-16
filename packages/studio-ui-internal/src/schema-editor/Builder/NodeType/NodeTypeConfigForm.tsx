@@ -122,13 +122,8 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
       : undefined;
   const primaryKeyError = getNodePrimaryKeyError({ properties: properties || [] }, originalNode);
   const primaryKeyIssues = getNodePrimaryKeyPropertyIssues({ properties: properties || [] });
-  const isKeyDefinitionLocked = (index: number) => {
-    const value = properties[index];
-    const originalProperty =
-      originalNode?.properties.find((item) => item.id === value?.id) ||
-      originalNode?.properties.find((item) => item.name === value?.name);
-    return !!originalProperty?.isPrimaryKey;
-  };
+  const originalKeyIds = new Set(originalNode?.properties.filter((item) => item.isPrimaryKey).map((item) => item.id));
+  const isKeyDefinitionLocked = (index: number) => originalKeyIds.has(properties[index]?.id);
 
   const popupState = usePopupState({
     variant: 'popover',

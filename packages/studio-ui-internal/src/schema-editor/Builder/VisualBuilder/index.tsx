@@ -183,7 +183,9 @@ function VisualBuilder() {
               },
             }}
           >
+            {/* A mounted drawer retains its own form values across preview and partial saves. */}
             <ConfigForm
+              key={schemaStore?.savedRevision}
               activeItem={canvas.activeItem}
               mode={mode}
               onCopy={() => {

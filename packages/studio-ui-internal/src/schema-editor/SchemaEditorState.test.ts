@@ -3,6 +3,7 @@ import { INodeTypeItem, IEdgeTypeItem, IProperty } from '../schema/types';
 import { VisualEditorType } from '../shared/constants';
 import SchemaEditorState from './SchemaEditorState';
 import SchemaController from '../schema/SchemaController';
+import { generateAlterGraphTypeSteps } from './Builder/VisualBuilder/util';
 
 const states: SchemaEditorState[] = [];
 const state = () => {
@@ -17,6 +18,50 @@ afterEach(() => {
 });
 
 describe('schema editor instances and asynchronous loads', () => {
+  it('keeps confirmed empty comments across partial saves without overwriting later edits or unknown metadata', () => {
+    const { store } = state();
+    const original = new INodeTypeItem({
+      name: 'Person',
+      properties: [new IProperty({ name: 'id', isPrimaryKey: true })],
+    });
+    const node = new INodeTypeItem(original);
+    node.properties.push(new IProperty({ name: 'notes' }));
+    const edge = new IEdgeTypeItem({
+      name: 'Knows',
+      srcNode: node,
+      dstNode: node,
+      properties: [new IProperty({ name: 'since' }), new IProperty({ name: 'memo', comment: 'saved' })],
+    });
+    store.originalNodeTypeList = [original];
+    store.updateNodeTypeList([node]);
+    store.updateEdgeTypeList([edge]);
+    const plan = () =>
+      generateAlterGraphTypeSteps(
+        { graphTypeName: 'people', nodeTypeList: store.originalNodeTypeList, edgeTypeList: store.originalEdgeTypeList },
+        { graphTypeName: 'renamed', nodeTypeList: [node], edgeTypeList: [edge] },
+        { requirePropertyComments: true }
+      );
+    const [added, rename] = plan();
+    expect(added.gql).toContain('ADD EDGE');
+    edge.properties[1].comment = '';
+    store.acceptSavedGraphType(added.saved);
+    expect(node.properties[0].comment).toBeUndefined();
+    expect(node.properties[1].comment).toBe('');
+    expect(edge.comment).toBe('');
+    expect(edge.properties.map((p) => p.comment)).toEqual(['', '']);
+    const [cleared] = plan();
+    expect(cleared.gql).toContain('MODIFY PROPERTIES {`memo` STRING COMMENT ""}');
+    node.properties[1].comment = 'pending';
+    store.acceptSavedGraphType(cleared.saved);
+    expect(store.originalNodeTypeList[0].properties[1].comment).toBe('');
+    expect(node.properties[1].comment).toBe('pending');
+    edge.properties[0].nullable = false;
+    const [modified, remaining] = plan();
+    expect(modified.gql).toContain('`notes` STRING COMMENT "pending"');
+    expect(modified.gql).toContain('`since` STRING NOT NULL');
+    expect(remaining.gql).toBe(rename.gql);
+  });
+
   it('merges structured comments with one DDL fallback and retries without replacing the draft', async () => {
     const execute = vi.fn();
     let available = false;
