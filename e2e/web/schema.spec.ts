@@ -97,6 +97,23 @@ test('graph creation recovers from a failed refresh and deletion persists after 
   await expect(createdGraph).toHaveCount(0);
 });
 
+test('creating a graph from the sidebar keeps the unfinished graph type open', async ({ page, api }) => {
+  const create = '/studio/schema-manager/graphtype/create';
+  await page.goto(create);
+  const draft = page.getByRole('textbox', { name: 'Graph Type Name' });
+  await draft.fill('UnfinishedModel');
+  await page.getByRole('button', { name: 'Create Graph', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox').click();
+  await page.getByRole('option', { name: api.types[0] }).click();
+  await dialog.locator('input[name=graphName]').fill('another-graph');
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('another-graph', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(create);
+  await expect(draft).toHaveValue('UnfinishedModel');
+});
+
 test('creates and drops a graph index and refreshes graph statistics', async ({ page, api }) => {
   const original = {
     name: 'by_name',

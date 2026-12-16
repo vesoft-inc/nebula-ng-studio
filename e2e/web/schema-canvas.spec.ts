@@ -278,12 +278,14 @@ test('retries saving a canvas layout, carries it to a renamed GraphType and remo
   await page.getByRole('textbox', { name: 'Graph Type Name' }).fill(renamed);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Commit Edit', exact: true }).click();
-  await expect(page).toHaveURL(typeList);
+  await expect(page).toHaveURL(typeList + '/view/' + renamed);
+  await expect(
+    page.getByRole('navigation').locator('[aria-current="true"]').getByText(renamed, { exact: true })
+  ).toBeVisible();
   const renamedKey = layoutKey.replace(/People$/, renamed);
   await expect.poll(() => api.config.get(renamedKey)).toBeTruthy();
   expect(JSON.parse(api.config.get(renamedKey)!).nodes).toEqual(saved);
 
-  await page.goto(typeList + '/view/' + renamed);
   for (const [entity, expected] of [
     [person, saved.Person],
     [company, saved.Company],
@@ -297,7 +299,7 @@ test('retries saving a canvas layout, carries it to a renamed GraphType and remo
   }
   await page.goto(typeList);
   const renamedCard = page.locator('.MuiCard-root').filter({ hasText: renamed });
-  await renamedCard.getByRole('button', { name: '', exact: true }).click();
+  await renamedCard.getByRole('button', { name: 'Manage', exact: true }).click();
   await page.getByText('Delete', { exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();

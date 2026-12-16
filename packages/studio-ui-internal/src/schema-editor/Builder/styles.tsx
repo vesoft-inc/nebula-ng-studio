@@ -79,6 +79,21 @@ export const PropertyFormContainer = styled(Box)(({ theme }) => ({
   '& .MuiCheckbox-root.Mui-disabled, & .MuiIconButton-root.Mui-disabled': {
     color: theme.palette.action.disabled,
   },
+  '&[data-readonly]': {
+    '& .MuiInputBase-root.Mui-disabled, & .MuiInputBase-root.Mui-readOnly': {
+      backgroundColor: theme.palette.action.hover,
+      color: theme.palette.text.primary,
+      cursor: 'default',
+      '& .MuiInputBase-input': {
+        WebkitTextFillColor: theme.palette.text.primary,
+        cursor: 'text',
+      },
+      '& fieldset, &:hover fieldset': { borderColor: `${theme.palette.divider} !important` },
+    },
+    '& .MuiInputLabel-root, & .MuiInputLabel-root.Mui-disabled': { color: theme.palette.text.secondary },
+    '& .MuiChip-root.Mui-disabled': { opacity: 1 },
+    '& .MuiChip-deleteIcon, & .MuiSelect-icon, & .MuiFormLabel-asterisk': { display: 'none' },
+  },
 }));
 
 export const PropertyHeaderCell = styled(Box)`

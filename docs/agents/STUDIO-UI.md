@@ -49,6 +49,8 @@ Schema changes clear selection, expansion, and dialogs. Unmount stops page callb
 
 ## Queries and errors
 
+Schema and Schema Editor services can support comments on Graphd 5.4.0 and newer by forwarding `SHOW VERSION` and `SHOW CREATE GRAPH [TYPE]` through `execute`. The catalog caches version detection for the scope. Hosts can provide optional `comment` fields in structured Schema metadata. The editor and Graph dialogs handle the comment writes through the existing callbacks and query service.
+
 `execute` handles user and warning queries. `query` handles metadata. Public `QueryOptions` accepts a cancellation signal and a query timeout in milliseconds. Components convert the UI setting from seconds. Aborting a browser request can leave the database query running. Console enables Stop once the host supplies `getSessionId`, `cancelQuery`, and an active query session ID. Otherwise Run stays disabled until execution finishes. Scope disposal aborts outstanding requests.
 
 Business failures preserve `code/message`; transport failures may reject. Console creates results for business failures but does not guarantee a visible message for network rejection. Explorer already shows local open/save errors. Hosts choose error presentation per operation; components have no universal deduplication. [Studio Server adapters](STUDIO-SERVER-ADAPTERS.md) additionally require HTTP business-error normalization.

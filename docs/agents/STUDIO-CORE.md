@@ -15,6 +15,8 @@ Import each capability from its listed entry.
 
 `parsePropertyDataType` returns plain `PropertyTypeDefinition`, without editor IDs, styles, or clone methods. `GQLResultPlanInfo` excludes display groups and time percentages; internal `PlanNodeData` owns those fields.
 
+Schema metadata rows may include `comment`. Use `readGraphTypeComments` and `readGraphComment` on canonical `SHOW CREATE` results when a row omits the column. The graph type reader keeps node and edge names separate and exposes each property's definition without its key or comment clauses. Its `notNull` flag records an explicit `NOT NULL` option. Compare it with the effective nullability from `DESCRIBE` before generating a comment-only modification.
+
 Source and built root/contracts/graph entries undergo complete declaration graph checks with ES-only libraries and Bundler/NodeNext resolution. Required third-party source types ship in dependencies. Call `dispose()` on combined cancellation signals to release listeners.
 
 The SM4-CBC credential format uses Base64 for the IV followed by complete ciphertext blocks. The Server validates the block length and PKCS#7 padding before reading credentials. [Server decryption](../../apps/server/pkg/utils/sm4.go)

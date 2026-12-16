@@ -1,256 +1,346 @@
 import { EdgeDirectionType, MultiEdgeKeyMode, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
 import {
+  escapeStringLiteral,
+  handleKeyword,
   resolveDecimalParameters,
   parsePropertyDataType as parseSharedPropertyDataType,
 } from '@vesoft-inc/studio-core/graph';
-import { IEdgeTypeItem, INodeTypeItem, IProperty } from '../../../schema/types';
+import { cloneDeep } from 'lodash';
+import { IEdgeTypeItem, INodeTypeItem, IProperty, type SavedPropertyDefinition } from '../../../schema/types';
 import { RawEntityType } from '../../../graph/types/console';
-import { isEqualIgnoringFields } from '../../../shared/utilities';
+import { commentClause } from '../../../schema/comments';
 import { getNewNodeTypes } from '../validation';
 
 interface GraphTypeInfo {
   graphTypeName: string;
+  comment?: string;
   nodeTypeList: INodeTypeItem[];
   edgeTypeList: IEdgeTypeItem[];
-  ifNotExists?: boolean;
+  propertyDefinitions?: ReadonlyMap<string, SavedPropertyDefinition>;
 }
 
-const isSameEntity = (
-  original: INodeTypeItem | IEdgeTypeItem | IProperty,
-  current: INodeTypeItem | IEdgeTypeItem | IProperty
-) => {
-  return original.id === current.id || original.name === current.name;
-};
+export interface GraphTypeStep {
+  gql: string;
+  saved: GraphTypeInfo;
+}
+
+export class UnloadedPropertyCommentError extends Error {
+  constructor(readonly property: string) {
+    super(property);
+  }
+}
+
+export class PropertyNameConflictError extends Error {}
+
+const isSameEntity = (original: INodeTypeItem | IEdgeTypeItem, current: INodeTypeItem | IEdgeTypeItem) =>
+  original.id === current.id || original.name === current.name;
+
+const annotation = (comment: string | undefined) => (comment ? ` ${commentClause(comment)}` : '');
+
+const commentChanged = (before?: string, after?: string) => after !== undefined && after !== (before ?? '');
+
+const sameDefinition = (before: IProperty, after: IProperty) =>
+  generatePropertyType(before, true) === generatePropertyType(after, true) &&
+  (before.nullable === false) === (after.nullable === false) &&
+  (before.default ?? '') === (after.default ?? '');
+
+const propertyModified = (before: IProperty, after: IProperty) =>
+  commentChanged(before.comment, after.comment) || !sameDefinition(before, after);
+
+const elements = (schema: GraphTypeInfo) => [...schema.nodeTypeList, ...schema.edgeTypeList];
+
+/**
+ * MODIFY and RENAME cannot target the same property in one ALTER. Apply structural edits
+ * under existing names, then finish any deferred property and element renames.
+ */
+export function generateAlterGraphTypeSteps(
+  original: GraphTypeInfo,
+  current: GraphTypeInfo,
+  { requirePropertyComments = false } = {}
+): GraphTypeStep[] {
+  const steps: GraphTypeStep[] = [];
+  const before = new Map(elements(original).map((entity) => [entity.id, entity]));
+  const originalProperties = new Map(
+    elements(original).flatMap((entity) => entity.properties.map((property) => [property.id, property] as const))
+  );
+  const propertyRenames = new Map<string, string>();
+  const deferredAdditions = new Map<INodeTypeItem | IEdgeTypeItem, IProperty[]>();
+  let hasElementRenames = false;
+  const structural = cloneDeep(current);
+  for (const entity of elements(structural)) {
+    const originalEntity = before.get(entity.id);
+    if (!originalEntity) continue;
+    if (originalEntity.name !== entity.name) {
+      hasElementRenames = true;
+      entity.name = originalEntity.name;
+    }
+    // A new property can claim an old name only after its previous owner has been renamed.
+    // Keep the replacement out of both the DDL and the saved state until then.
+    const owners = new Map(originalEntity.properties.map((property) => [property.name, property.id]));
+    const names = new Map(entity.properties.map((property) => [property.id, property.name]));
+    const properties = entity.properties;
+    entity.properties = properties.filter((property) => {
+      const owner = owners.get(property.name);
+      if (!owner || owner === property.id) return true;
+      if (!names.has(owner) || names.get(owner) === property.name || originalProperties.has(property.id)) {
+        throw new PropertyNameConflictError(`${entity.name}.${property.name}`);
+      }
+      deferredAdditions.set(entity, properties);
+      return false;
+    });
+    for (const property of entity.properties) {
+      const originalProperty = originalProperties.get(property.id);
+      if (originalProperty && originalProperty.name !== property.name && propertyModified(originalProperty, property)) {
+        propertyRenames.set(property.id, property.name);
+        property.name = originalProperty.name;
+      }
+    }
+  }
+  if (hasElementRenames) {
+    const nodesById = new Map(structural.nodeTypeList.map((node) => [node.id, node]));
+    for (const edge of structural.edgeTypeList) {
+      edge.srcNode = nodesById.get(edge.srcNode.id) ?? edge.srcNode;
+      edge.dstNode = nodesById.get(edge.dstNode.id) ?? edge.dstNode;
+    }
+  }
+
+  let checkpoint = original;
+  const addStructure = ({ nodeTypeList, edgeTypeList }: GraphTypeInfo) => {
+    const next = { ...checkpoint, nodeTypeList, edgeTypeList };
+    const gql = generateStructuralAlter(checkpoint, next, requirePropertyComments);
+    if (!gql) return;
+    const definitions = new Map<string, SavedPropertyDefinition>();
+    const saved = cloneDeep(next);
+    for (const entity of elements(saved)) {
+      // Only a newly created object has a known empty comment when no clause was sent.
+      const originalEntity = before.get(entity.id);
+      entity.comment ??= originalEntity ? originalEntity.comment : '';
+      for (const property of entity.properties) {
+        const originalProperty = originalProperties.get(property.id);
+        const previous = original.propertyDefinitions?.get(property.id);
+        definitions.set(property.id, generatePropertyDefinition(property, originalProperty, previous));
+        property.comment ??= originalProperty ? originalProperty.comment : '';
+      }
+    }
+    checkpoint = { ...saved, propertyDefinitions: definitions };
+    steps.push({ gql, saved: checkpoint });
+  };
+  addStructure(structural);
+  if (propertyRenames.size) {
+    for (const entity of elements(structural)) {
+      for (const property of entity.properties) property.name = propertyRenames.get(property.id) ?? property.name;
+    }
+    addStructure(structural);
+  }
+  if (deferredAdditions.size) {
+    for (const [entity, properties] of deferredAdditions) entity.properties = properties;
+    addStructure(structural);
+  }
+  if (hasElementRenames) addStructure(current);
+
+  const graphType = handleKeyword(original.graphTypeName);
+  if (current.comment !== undefined && commentChanged(original.comment, current.comment)) {
+    checkpoint = { ...checkpoint, comment: current.comment };
+    steps.push({ gql: `ALTER GRAPH TYPE ${graphType} ${commentClause(current.comment)}`, saved: checkpoint });
+  }
+  if (original.graphTypeName !== current.graphTypeName) {
+    steps.push({
+      gql: `RENAME GRAPH TYPE ${graphType} TO ${handleKeyword(current.graphTypeName)}\n`,
+      saved: { ...checkpoint, graphTypeName: current.graphTypeName },
+    });
+  }
+  return steps;
+}
+
+export function formatGraphTypePreview(steps: { gql: string }[]) {
+  return steps.map(({ gql }) => gql.trimEnd()).join(';\n\n');
+}
 
 export function generateAlterGraphTypeGQL(original: GraphTypeInfo, current: GraphTypeInfo) {
-  if (original.graphTypeName !== current.graphTypeName) {
-    return `RENAME GRAPH TYPE \`${original.graphTypeName}\` TO \`${current.graphTypeName}\`\n`;
-  }
+  const steps = generateAlterGraphTypeSteps(original, current);
+  return steps.length === 1 ? steps[0].gql : formatGraphTypePreview(steps);
+}
+
+function generateStructuralAlter(original: GraphTypeInfo, current: GraphTypeInfo, requirePropertyComments: boolean) {
   const createNodeTypeList = getNewNodeTypes(original.nodeTypeList, current.nodeTypeList);
   const dropNodeTypeList = original.nodeTypeList.filter(
-    (nodeType) => !current.nodeTypeList.find((nt) => isSameEntity(nt, nodeType))
+    (node) => !current.nodeTypeList.some((candidate) => isSameEntity(candidate, node))
   );
   const createEdgeTypeList = current.edgeTypeList.filter(
-    (edgeType) => !original.edgeTypeList.find((ot) => isSameEntity(ot, edgeType))
+    (edge) => !original.edgeTypeList.some((candidate) => isSameEntity(candidate, edge))
   );
   const dropEdgeTypeList = original.edgeTypeList.filter(
-    (edgeType) => !current.edgeTypeList.find((et) => isSameEntity(et, edgeType))
+    (edge) => !current.edgeTypeList.some((candidate) => isSameEntity(candidate, edge))
   );
-  const alterNodeTypeList = current.nodeTypeList.filter((nodeType) => {
-    const originalNodeType = original.nodeTypeList.find((ot) => isSameEntity(ot, nodeType));
-    if (!originalNodeType) return false;
-    return !isEqualIgnoringFields<INodeTypeItem>(nodeType, originalNodeType, ['style']);
-  });
-  const alterEdgeTypeList = current.edgeTypeList.filter((edgeType) => {
-    const originalEdgeType = original.edgeTypeList.find((ot) => isSameEntity(ot, edgeType));
-    if (!originalEdgeType) return false;
-    return !isEqualIgnoringFields<IEdgeTypeItem>(edgeType, originalEdgeType, ['style', 'srcNode', 'dstNode']);
-  });
-  const createNodeTypeGql = createNodeTypeList
-    .map((nodeType) => '  ADD ' + generateNodeTypeSubGQL(nodeType))
-    .join(',\n');
-  const dropNodeTypeGql = dropNodeTypeList
-    .map((nodeType) => '  DROP ' + generateNodeTypeSubGQL(nodeType, false))
-    .join(',\n');
-  const createEdgeTypeGql = createEdgeTypeList
-    .map((nodeType) => '  ADD ' + generateEdgeTypeSubGQL(nodeType))
-    .join(',\n');
-  const dropEdgeTypeGql = dropEdgeTypeList
-    .map((nodeType) => '  DROP ' + generateEdgeTypeSubGQL(nodeType, false))
-    .join(',\n');
-  const alterNodeTypeGql = alterNodeTypeList
-    .map((nodeType) => generateAlterEntityTypeGQL(nodeType, original.nodeTypeList, RawEntityType.NODE))
-    .filter(Boolean)
-    .map((gql) => '  ' + gql)
-    .join(',\n');
-  const alterEdgeTypeGql = alterEdgeTypeList
-    .map((edgeType) => generateAlterEntityTypeGQL(edgeType, original.edgeTypeList, RawEntityType.EDGE))
-    .filter(Boolean)
-    .map((gql) => '  ' + gql)
-    .join(',\n');
+  const alterEdges = current.edgeTypeList.map((edge) =>
+    generateAlterEntityTypeGQL(
+      edge,
+      original.edgeTypeList,
+      RawEntityType.EDGE,
+      original.propertyDefinitions,
+      requirePropertyComments
+    )
+  );
+  const alterNodes = current.nodeTypeList.map((node) =>
+    generateAlterEntityTypeGQL(
+      node,
+      original.nodeTypeList,
+      RawEntityType.NODE,
+      original.propertyDefinitions,
+      requirePropertyComments
+    )
+  );
   const alterContent = [
-    alterEdgeTypeGql,
-    createNodeTypeGql,
-    dropNodeTypeGql,
-    createEdgeTypeGql,
-    dropEdgeTypeGql,
-    alterNodeTypeGql,
+    ...alterEdges,
+    ...createNodeTypeList.map((node) => 'ADD ' + generateNodeTypeSubGQL(node)),
+    ...dropNodeTypeList.map((node) => 'DROP ' + generateNodeTypeSubGQL(node, false)),
+    ...createEdgeTypeList.map((edge) => 'ADD ' + generateEdgeTypeSubGQL(edge)),
+    ...dropEdgeTypeList.map((edge) => 'DROP ' + generateEdgeTypeSubGQL(edge, false)),
+    ...alterNodes,
   ]
-    .filter((subGql) => subGql.length > 0)
+    .filter(Boolean)
+    .map((gql) => '  ' + gql)
     .join(',\n');
-  return alterContent.trim().length ? `ALTER GRAPH TYPE \`${current.graphTypeName}\` {\n` + alterContent + `\n}` : '';
+  return alterContent ? `ALTER GRAPH TYPE ${handleKeyword(original.graphTypeName)} {\n${alterContent}\n}` : '';
 }
 
-export function generateCreateGraphTypeGQL(graphTypeInfo: GraphTypeInfo) {
-  const { graphTypeName, nodeTypeList, edgeTypeList } = graphTypeInfo;
-  const ngql = `CREATE GRAPH TYPE \`${graphTypeName}\` AS {
+export function generateCreateGraphTypeGQL(graphTypeInfo: GraphTypeInfo, includeComments = true) {
+  const { graphTypeName, nodeTypeList, edgeTypeList, comment } = graphTypeInfo;
+  return `CREATE GRAPH TYPE ${handleKeyword(graphTypeName)} AS {
 ${nodeTypeList
-  .map((nodeType) => '  ' + generateNodeTypeSubGQL(nodeType))
-  .concat(edgeTypeList.map((edgeType) => '  ' + generateEdgeTypeSubGQL(edgeType)))
+  .map((node) => '  ' + generateNodeTypeSubGQL(node, true, includeComments))
+  .concat(edgeTypeList.map((edge) => '  ' + generateEdgeTypeSubGQL(edge, true, includeComments)))
   .join(',\n')}
-}`;
-  return ngql;
+}${includeComments ? annotation(comment) : ''}`;
 }
 
-function generateDefaultValue(property: IProperty) {
-  if (!property.default) return '';
+function generateDefaultValue(property: IProperty, original?: IProperty, saved?: SavedPropertyDefinition) {
+  const value = property.default;
+  if (!value) return '';
+  // DESCRIBE returns expressions, whereas a partial save retains the unquoted form value.
+  if (original?.default === value) return saved?.defaultExpression ?? value;
   if (property.type.includes('STRING')) {
-    return `'${property.default}'`;
+    return `'${escapeStringLiteral(value).replace(/'/g, "\\'")}'`;
   }
-  if (property.type.includes('INT')) {
-    return property.default;
-  }
-  return property.default;
+  return value;
 }
 
-function generateNodeTypeSubGQL(nodeType: INodeTypeItem, showDetail = true) {
-  if (!showDetail) return `NODE \`${nodeType.name}\``;
-  let label = '';
-  if (nodeType.labels.length > 0) {
-    label += nodeType.labels.length > 1 ? 'LABELS ' : 'LABEL ';
-    label += nodeType.labels.map((label) => `\`${label}\``).join('&');
-  }
-  let property = ``;
+function generateNodeTypeSubGQL(nodeType: INodeTypeItem, showDetail = true, includeComments = true) {
+  const name = handleKeyword(nodeType.name);
+  if (!showDetail) return `NODE ${name}`;
+  const labels = nodeType.labels;
+  const label = labels.length ? `${labels.length > 1 ? 'LABELS' : 'LABEL'} ${labels.map(handleKeyword).join('&')}` : '';
+  let property = '';
   if (nodeType.properties.length > 0) {
-    const primaryKeys = nodeType.properties.filter((p) => p.isPrimaryKey).map((p) => `\`${p.name}\``);
+    const primaryKeys = nodeType.properties.filter((p) => p.isPrimaryKey).map((p) => handleKeyword(p.name));
     const primaryKey = primaryKeys.length > 0 ? `, PRIMARY KEY(${primaryKeys.join(',')})` : '';
-    property += `{${nodeType.properties.map(generatePropertyGQL).join(',')}${primaryKey}}`;
+    property = `{${nodeType.properties.map((p) => generatePropertyGQL(p, includeComments)).join(',')}${primaryKey}}`;
   }
-  return `NODE \`${nodeType.name}\` (${label} ${property})`;
+  return `NODE ${name} (${label} ${property})${includeComments ? annotation(nodeType.comment) : ''}`;
 }
 
-function generatePropertyGQL(property: IProperty) {
-  const items = [];
-  items.push(`\`${property.name}\``);
-  let type: string = property.type;
-
+export function generatePropertyType(property: IProperty, useEffectiveDefaults = false): string {
+  const type = property.type;
   if (type === PropertyDataType.DECIMAL) {
     // Cleared number inputs can be empty strings; an explicit zero scale is not empty.
     const precision = property.decimalPrecision?.toString().trim();
     const scale = property.decimalScale?.toString().trim();
-    if (!precision && !scale) {
-      type = `${PropertyDataType.DECIMAL}`;
-    } else {
-      const parameters = resolveDecimalParameters(property);
-      type = `${PropertyDataType.DECIMAL}(${parameters.decimalPrecision}, ${parameters.decimalScale})`;
-    }
-  } else if (property.type === PropertyDataType.LIST) {
-    type = `LIST<${property.itemType || PropertyDataType.STRING}>`;
-  } else if (property.type === PropertyDataType.SET) {
-    type = `SET<${property.itemType || PropertyDataType.STRING}>`;
-  } else if (property.type === PropertyDataType.MAP) {
-    type = `MAP<${property.keyType || PropertyDataType.STRING}, ${property.valueType || PropertyDataType.STRING}>`;
-  } else if (property.type === PropertyDataType.VECTOR) {
-    type = `VECTOR<${property.dimensionCount ?? 1}, FLOAT>`; // 目前只支持 FLOAT
+    if (!precision && !scale && !useEffectiveDefaults) return type;
+    const parameters = resolveDecimalParameters(property);
+    return `DECIMAL(${parameters.decimalPrecision}, ${parameters.decimalScale})`;
   }
+  if (type === PropertyDataType.LIST || type === PropertyDataType.SET) {
+    return `${type}<${property.itemType || PropertyDataType.STRING}>`;
+  }
+  if (type === PropertyDataType.MAP) {
+    return `MAP<${property.keyType || PropertyDataType.STRING}, ${property.valueType || PropertyDataType.STRING}>`;
+  }
+  if (type === PropertyDataType.VECTOR) return `VECTOR<${property.dimensionCount ?? 1}, FLOAT>`;
+  return type;
+}
 
-  items.push(type);
-  property.nullable === false && items.push('NOT NULL');
-  property.default && items.push(`DEFAULT ${generateDefaultValue(property)}`);
-  return items.join(' ');
+function generatePropertyDefinition(
+  property: IProperty,
+  original?: IProperty,
+  saved?: SavedPropertyDefinition
+): SavedPropertyDefinition {
+  if (original && saved && sameDefinition(original, property)) return saved;
+  const defaultExpression = generateDefaultValue(property, original, saved);
+  const items = [generatePropertyType(property)];
+  if (property.nullable === false) items.push('NOT NULL');
+  if (defaultExpression) items.push(`DEFAULT ${defaultExpression}`);
+  return { definition: items.join(' '), defaultExpression };
+}
+
+function generatePropertyGQL(property: IProperty, includeComments = true) {
+  return `${handleKeyword(property.name)} ${generatePropertyDefinition(property).definition}${includeComments ? annotation(property.comment) : ''}`;
 }
 
 function generateAlterEntityTypeGQL(
   currentEntity: IEdgeTypeItem | INodeTypeItem,
   originEntities: IEdgeTypeItem[] | INodeTypeItem[],
-  type: RawEntityType
+  type: RawEntityType,
+  definitions: GraphTypeInfo['propertyDefinitions'],
+  requirePropertyComments: boolean
 ) {
   const originEntity = originEntities.find((entity) => entity.id === currentEntity.id);
   if (!originEntity) return '';
+  const name = handleKeyword(currentEntity.name);
   if (originEntity.name !== currentEntity.name) {
-    return `RENAME ${type} \`${originEntity.name}\` TO \`${currentEntity.name}\``;
+    return `RENAME ${type} ${handleKeyword(originEntity.name)} TO ${name}`;
   }
   const addLabels = currentEntity.labels.filter((label) => !originEntity.labels.includes(label));
   const dropLabels = originEntity.labels.filter((label) => !currentEntity.labels.includes(label));
-  const addProperties = currentEntity.properties.filter(
-    (property) => !originEntity.properties.find((ot) => isSameEntity(ot, property))
-  );
-  const dropProperties = originEntity.properties.filter(
-    (property) => !currentEntity.properties.find((et) => isSameEntity(et, property))
-  );
-  const renameProperties: {
-    originName: string;
-    name: string;
-  }[] = currentEntity.properties
-    .filter((property) => {
-      const originProperty = originEntity.properties.find((ot) => ot.id === property.id);
-      if (!originProperty) return false;
-      return originProperty.name !== property.name;
-    })
-    .map((property) => {
-      const originProperty = originEntity.properties.find((ot) => ot.id === property.id);
-      return { originName: originProperty!.name, name: property.name };
-    });
-  const modifyProperties = currentEntity.properties.filter((property) => {
-    const originProperty = originEntity.properties.find((ot) => ot.id === property.id);
-    if (!originProperty) return false;
-    // Omitted DECIMAL parameters and their effective defaults describe the same type.
-    if (property.type === PropertyDataType.DECIMAL && originProperty.type === PropertyDataType.DECIMAL) {
-      return !isEqualIgnoringFields<IProperty>(
-        { ...property, id: property.id, ...resolveDecimalParameters(property) },
-        { ...originProperty, id: originProperty.id, ...resolveDecimalParameters(originProperty) },
-        ['name', 'isPrimaryKey']
-      );
-    }
-    return !isEqualIgnoringFields<IProperty>(property, originProperty, ['name', 'isPrimaryKey']);
-  });
-  const addLabelGql = addLabels.length > 0 ? `ADD LABELS ${addLabels.map((label) => `\`${label}\``).join('&')}` : '';
-  const dropLabelGql =
-    dropLabels.length > 0 ? `DROP LABELS ${dropLabels.map((label) => `\`${label}\``).join('&')}` : '';
-  const addPropertyGql =
-    addProperties.length > 0
-      ? `ADD PROPERTIES {` + addProperties.map((property) => generatePropertyGQL(property)).join(',') + '}'
-      : '';
-  const dropPropertyGql =
-    dropProperties.length > 0
-      ? `DROP PROPERTIES {` + dropProperties.map((property) => `\`${property.name}\``).join(',') + '}'
-      : '';
-  const modifyPropertyGql =
-    modifyProperties.length > 0
-      ? `MODIFY PROPERTIES {` + modifyProperties.map((property) => generatePropertyGQL(property)).join(', ') + `}`
-      : '';
-  const renamePropertyGql =
-    renameProperties.length > 0
-      ? `RENAME PROPERTIES {` +
-        renameProperties.map((item) => `\`${item.originName}\` TO \`${item.name}\``).join(', ') +
-        `}`
-      : '';
+  const originalById = new Map(originEntity.properties.map((property) => [property.id, property]));
+  const currentIds = new Set(currentEntity.properties.map((property) => property.id));
+  const addProperties = currentEntity.properties.filter((property) => !originalById.has(property.id));
+  const dropProperties = originEntity.properties.filter((property) => !currentIds.has(property.id));
+  const renameProperties: string[] = [];
+  const modifyProperties: string[] = [];
+  for (const property of currentEntity.properties) {
+    const original = originalById.get(property.id);
+    if (!original) continue;
+    const propertyName = handleKeyword(property.name);
+    if (original.name !== property.name) renameProperties.push(`${handleKeyword(original.name)} TO ${propertyName}`);
+    if (!propertyModified(original, property)) continue;
+    if (requirePropertyComments && original.comment === undefined)
+      throw new UnloadedPropertyCommentError(property.name);
+    const { definition } = generatePropertyDefinition(property, original, definitions?.get(original.id));
+    const comment = property.comment ?? original.comment;
+    const clause =
+      comment !== undefined && (comment || commentChanged(original.comment, comment))
+        ? ` ${commentClause(comment)}`
+        : '';
+    modifyProperties.push(`${propertyName} ${definition}${clause}`);
+  }
   const alterContent = [
-    addLabelGql,
-    dropLabelGql,
-    addPropertyGql,
-    dropPropertyGql,
-    modifyPropertyGql,
-    renamePropertyGql,
+    addLabels.length ? `ADD LABELS ${addLabels.map(handleKeyword).join('&')}` : '',
+    dropLabels.length ? `DROP LABELS ${dropLabels.map(handleKeyword).join('&')}` : '',
+    addProperties.length ? `ADD PROPERTIES {${addProperties.map((p) => generatePropertyGQL(p)).join(',')}}` : '',
+    dropProperties.length ? `DROP PROPERTIES {${dropProperties.map((p) => handleKeyword(p.name)).join(',')}}` : '',
+    modifyProperties.length ? `MODIFY PROPERTIES {${modifyProperties.join(', ')}}` : '',
+    renameProperties.length ? `RENAME PROPERTIES {${renameProperties.join(', ')}}` : '',
+    currentEntity.comment !== undefined && commentChanged(originEntity.comment, currentEntity.comment)
+      ? commentClause(currentEntity.comment)
+      : '',
   ]
-    .filter((subGql) => subGql.length > 0)
+    .filter(Boolean)
     .join(' ');
-  if (!alterContent) return '';
-  return `ALTER ${type} \`${currentEntity.name}\` ${alterContent}`;
+  return alterContent ? `ALTER ${type} ${name} ${alterContent}` : '';
 }
 
-function generateEdgeTypeSubGQL(edgeType: IEdgeTypeItem, showDetail = true) {
-  if (!showDetail) return `EDGE \`${edgeType.name}\``;
-  let label = '';
-  if (edgeType.labels.length > 0) {
-    label += edgeType.labels.length > 1 ? 'LABELS ' : 'LABEL ';
-    label += edgeType.labels.map((label) => `\`${label}\``).join('&');
-  }
-  let multiEdge = '';
+function generateEdgeTypeSubGQL(edgeType: IEdgeTypeItem, showDetail = true, includeComments = true) {
+  const name = handleKeyword(edgeType.name);
+  if (!showDetail) return `EDGE ${name}`;
+  const labels = edgeType.labels;
+  const label = labels.length ? `${labels.length > 1 ? 'LABELS' : 'LABEL'} ${labels.map(handleKeyword).join('&')}` : '';
+  const definitions = edgeType.properties.map((property) => generatePropertyGQL(property, includeComments));
   if (edgeType.multiEdgeKeyMode === MultiEdgeKeyMode.Auto) {
-    multiEdge = 'MULTIEDGE KEY()';
+    definitions.push('MULTIEDGE KEY()');
   } else if (edgeType.multiEdgeKeyMode === MultiEdgeKeyMode.Customize) {
-    const multiEdgeKeyItems = edgeType.properties.filter((p) => p.multiEdgeKey);
-    multiEdge = `MULTIEDGE KEY(${multiEdgeKeyItems.map((p) => `\`${p.name}\``).join(',')})`;
+    const keys = edgeType.properties.filter((p) => p.multiEdgeKey).map((p) => handleKeyword(p.name));
+    definitions.push(`MULTIEDGE KEY(${keys.join(',')})`);
   }
-  let property = ``;
-  if (edgeType.properties.length > 0) {
-    property += `${edgeType.properties.map((property) => generatePropertyGQL(property))}`;
-    if (multiEdge.length > 0) {
-      property += ',';
-    }
-  }
-  property = `{${property}${multiEdge}}`;
 
   let directions = ['-', '->'];
   if (edgeType.direction === EdgeDirectionType.Backward) {
@@ -258,7 +348,7 @@ function generateEdgeTypeSubGQL(edgeType: IEdgeTypeItem, showDetail = true) {
   } else if (edgeType.direction === EdgeDirectionType.Undirected) {
     directions = ['~', '~'];
   }
-  return `EDGE \`${edgeType.name}\` (\`${edgeType.srcNode.name}\`)${directions[0]}[${label} ${property}]${directions[1]}(\`${edgeType.dstNode.name}\`)`;
+  return `EDGE ${name} (${handleKeyword(edgeType.srcNode.name)})${directions[0]}[${label} {${definitions.join(',')}}]${directions[1]}(${handleKeyword(edgeType.dstNode.name)})${includeComments ? annotation(edgeType.comment) : ''}`;
 }
 
 export const parsePropertyDataType = (type: string): Partial<IProperty> =>

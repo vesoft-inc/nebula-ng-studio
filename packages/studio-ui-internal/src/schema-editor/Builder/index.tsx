@@ -1,4 +1,4 @@
-import { Alert, Box, Button, ButtonGroup, Container, Tooltip, useTheme } from '@mui/material';
+import { Alert, Box, Button, ButtonGroup, CircularProgress, Container, Tooltip, useTheme } from '@mui/material';
 import BreadCrumbs from '../../shared/BreadCrumbs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,7 +23,14 @@ import Preview from './Preview';
 import { GraphTypeBuildMode } from '../../schema/types';
 import { ActiveItemInfo } from '../SchemaEditorState';
 import LabelTable from './LabelTable/index';
-import { generateAlterGraphTypeGQL, generateCreateGraphTypeGQL } from './VisualBuilder/util';
+import {
+  formatGraphTypePreview,
+  generateAlterGraphTypeSteps,
+  generateCreateGraphTypeGQL,
+  type GraphTypeStep,
+  PropertyNameConflictError,
+  UnloadedPropertyCommentError,
+} from './VisualBuilder/util';
 import { CloseFilled, EditFilled } from '@vesoft-inc/icons';
 
 import { VisualEditorType } from '../../shared/constants';
@@ -33,6 +40,7 @@ import { getNodesBounds, getViewportForBounds } from '@xyflow/react';
 import { MassiveGraphConfirmMask } from './VisualBuilder/MassiveGraphConfirmMask';
 import { validateGraphTypeDecimals, validateGraphTypePrimaryKeys } from './validation';
 import { getGraphTypeSubmissionError } from './submissionError';
+import { CommentPopover } from '../../schema/CommentPopover';
 
 enum CreateGraphTypeStep {
   create,
@@ -70,17 +78,23 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
   const params = { graphTypeName: props.graphTypeName };
   const rootRef = useRef<HTMLDivElement>(null);
   const theme = useTheme();
-  const { t } = useTranslation(['graphtype']);
+  const { t } = useTranslation(['graphtype', 'common']);
   const [curStep, setCurStep] = useState<CreateGraphTypeStep>(CreateGraphTypeStep.create);
   const graphtypeStore = useGraphTypeStore();
   const [curTab, setCurTab] = useState<CreateFunction>(CreateFunction.VisualBuilder);
   const message = useModal().message;
-  const [curNgql, setCurNgql] = useState('');
+  const [previewSteps, setPreviewSteps] = useState<(GraphTypeStep | { gql: string; saved?: never })[]>([]);
   const [pendingInvalidItem, setPendingInvalidItem] = useState<ActiveItemInfo | null>(null);
   const [submissionError, setSubmissionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [retryingComments, setRetryingComments] = useState(false);
   const submittingRef = useRef<symbol | null>(null);
   const readonlyMode = mode === GraphTypeBuildMode.Readonly;
+  const existing = mode === GraphTypeBuildMode.Edit || readonlyMode;
+  const { schemaStore: schema, catalog } = graphtypeStore;
+  const commentsEnabled = catalog?.commentSupport === 'supported';
+  const graphTypeReady = !existing || (!!schema && schema.graphTypeLoaded !== false);
+  const commentsPending = retryingComments || schema?.loadingComments;
 
   const FunctionTabs = useMemo<FunctionTabs[]>(
     () => [
@@ -110,20 +124,28 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
     },
   });
   const graphTypeName = form.watch('graphTypeName');
-  const getPrimaryKeyErrors = () =>
-    validateGraphTypePrimaryKeys({
+  const isLegacyRename = () => !commentsEnabled && form.getValues('graphTypeName') !== schema?.graphtypeName;
+  const getPrimaryKeyErrors = () => {
+    // Preserve the legacy rename-only workflow for older databases.
+    if (mode === GraphTypeBuildMode.Edit && isLegacyRename()) return [];
+    return validateGraphTypePrimaryKeys({
       mode,
       nodeTypeList: graphtypeStore.schemaStore?.nodeTypeList.slice() || [],
       originalNodeTypeList: graphtypeStore.schemaStore?.originalNodeTypeList || [],
-      graphTypeName,
-      originalGraphTypeName: graphtypeStore.schemaStore?.graphtypeName,
     });
+  };
+
+  useEffect(() => {
+    if (!existing) void catalog?.loadCommentSupport();
+  }, [existing, catalog]);
 
   useEffect(() => {
     setCurStep(CreateGraphTypeStep.create); // Reset to initial status on location change (menu item changed)
+    setPreviewSteps([]);
     setPendingInvalidItem(null);
     setSubmissionError('');
     setIsSubmitting(false);
+    setRetryingComments(false);
     submittingRef.current = null;
     graphtypeStore.updateMode(mode);
     const load = (pending?: Promise<unknown>) =>
@@ -199,150 +221,172 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
 
   const handeNextClick = () => {
     form.handleSubmit(() => {
-      if (!validateSchema()) return;
-      setCurStep(curStep + 1);
+      if (!graphTypeReady || commentsPending || !validateSchema()) return;
+      const steps = prepareStatements();
+      if (!steps) return;
+      setPreviewSteps(steps);
+      setCurStep(CreateGraphTypeStep.preview);
     })();
   };
 
-  useEffect(() => {
-    if (curStep === CreateGraphTypeStep.preview) {
-      getNgql();
-    }
-  }, [curStep]);
-
   const handlePreviousClick = () => {
+    setPreviewSteps([]);
     setCurStep(curStep - 1);
+  };
+
+  const retryComments = async () => {
+    setRetryingComments(true);
+    try {
+      await catalog?.loadCommentSupport();
+      if (schema?.signal.aborted || !existing) return;
+      graphtypeStore.canvasStore?.selectItem(null);
+      await schema?.loadGraphTypeComments();
+    } finally {
+      if (!schema?.signal.aborted) setRetryingComments(false);
+    }
+  };
+
+  const retryGraphType = async () => {
+    if (!schema || !props.graphTypeName) return;
+    setSubmissionError('');
+    try {
+      await schema.transformGraphTypeToEditorFromDDL(props.graphTypeName);
+    } catch (error) {
+      if (!schema.signal.aborted) setSubmissionError(getGraphTypeSubmissionError(error, t('graphTypeSubmitFailed')));
+    }
   };
 
   const getCreateGraphTypeNgql = () => {
     const { graphTypeName } = form.getValues();
     const nodeTypeList = graphtypeStore.schemaStore?.nodeTypeList || [];
     const edgeTypeList = graphtypeStore.schemaStore?.edgeTypeList || [];
-    return generateCreateGraphTypeGQL({
-      graphTypeName,
-      nodeTypeList,
-      edgeTypeList,
-    });
+    return generateCreateGraphTypeGQL(
+      { graphTypeName, nodeTypeList, edgeTypeList, comment: schema?.comment },
+      commentsEnabled
+    );
   };
 
   const detectNameConflicts = (): string[] => {
-    if (!graphtypeStore.schemaStore) return [];
-    // A graph-type rename does not submit edits to its contained entities.
-    if (form.getValues('graphTypeName') !== graphtypeStore.schemaStore.graphtypeName) return [];
-    const { nodeTypeList, edgeTypeList, originalEdgeTypeList, originalNodeTypeList } = graphtypeStore.schemaStore;
-
-    const droppedNodeNames = originalNodeTypeList
-      .filter((node) => !nodeTypeList.find((n) => n.id === node.id))
-      .map((node) => node.name);
-    const createdNodeNames = nodeTypeList
-      .filter((node) => !originalNodeTypeList.find((n) => n.id === node.id))
-      .map((node) => node.name);
-
-    const droppedEdgeNames = originalEdgeTypeList
-      .filter((edge) => !edgeTypeList.find((e) => e.id === edge.id))
-      .map((edge) => edge.name);
-    const createdEdgeNames = edgeTypeList
-      .filter((edge) => !originalEdgeTypeList.find((e) => e.id === edge.id))
-      .map((edge) => edge.name);
-
-    const conflicts: string[] = [];
-    for (const name of createdNodeNames) {
-      if (droppedNodeNames.includes(name)) {
-        conflicts.push(`${t('nodeType', { ns: 'graphtype' })}: ${name}`);
-      }
-    }
-    for (const name of createdEdgeNames) {
-      if (droppedEdgeNames.includes(name)) {
-        conflicts.push(`${t('edgeType', { ns: 'graphtype' })}: ${name}`);
-      }
-    }
-    return conflicts;
+    if (!schema) return [];
+    const reusedNames = (original: { id: string; name: string }[], current: { id: string; name: string }[]) => {
+      const owners = new Map(original.map(({ id, name }) => [name, id]));
+      return current.filter(({ id, name }) => owners.has(name) && owners.get(name) !== id).map(({ name }) => name);
+    };
+    return [
+      ...reusedNames(schema.originalNodeTypeList, schema.nodeTypeList).map((name) => `${t('nodeType')}: ${name}`),
+      ...reusedNames(schema.originalEdgeTypeList, schema.edgeTypeList).map((name) => `${t('edgeType')}: ${name}`),
+    ];
   };
 
-  const getAlterGraphTypeNgql = () => {
-    if (!graphtypeStore.schemaStore) return '';
+  const getAlterSteps = () => {
+    if (!schema?.graphtypeName) return [];
     const {
       graphtypeName: original_graphType,
       nodeTypeList,
       edgeTypeList,
       originalEdgeTypeList,
       originalNodeTypeList,
-    } = graphtypeStore.schemaStore;
-    if (!original_graphType) return '';
+    } = schema;
     const curGraphTypeName = form.getValues('graphTypeName');
-    return generateAlterGraphTypeGQL(
-      {
-        graphTypeName: original_graphType,
-        nodeTypeList: originalNodeTypeList,
-        edgeTypeList: originalEdgeTypeList,
-      },
-      {
-        graphTypeName: curGraphTypeName,
-        nodeTypeList,
-        edgeTypeList,
-      }
+    const original = {
+      graphTypeName: original_graphType,
+      comment: schema.originalComment,
+      nodeTypeList: originalNodeTypeList,
+      edgeTypeList: originalEdgeTypeList,
+      propertyDefinitions: schema.originalPropertyDefinitions,
+    };
+    if (isLegacyRename()) {
+      return generateAlterGraphTypeSteps(original, { ...original, graphTypeName: curGraphTypeName });
+    }
+    return generateAlterGraphTypeSteps(
+      original,
+      { graphTypeName: curGraphTypeName, nodeTypeList, edgeTypeList, comment: schema.comment },
+      { requirePropertyComments: !!catalog && catalog.commentSupport !== 'unsupported' }
     );
   };
 
-  /**
-   * A renamed graph type is a new identity, so its saved layout would be left
-   * behind. Carry the arrangement currently on screen over to the new name.
-   * Fired without awaiting: the write must not delay leaving the editor.
-   */
-  const carryLayoutToRenamedGraphType = () => {
-    const graphTypeName = graphtypeStore.schemaStore?.graphtypeName;
-    const nextGraphTypeName = form.getValues('graphTypeName');
-    if (!graphTypeName || !nextGraphTypeName || graphTypeName === nextGraphTypeName) {
-      return;
+  const prepareStatements = () => {
+    if (mode !== GraphTypeBuildMode.Edit) return [{ gql: getCreateGraphTypeNgql(), saved: undefined }];
+    try {
+      return getAlterSteps();
+    } catch (error) {
+      if (error instanceof PropertyNameConflictError) {
+        setSubmissionError(t('propertyNameConflict', { property: error.message }));
+        return undefined;
+      }
+      setSubmissionError(
+        error instanceof UnloadedPropertyCommentError
+          ? t('propertyCommentUnavailable', { property: error.property })
+          : getGraphTypeSubmissionError(error, t('graphTypeSubmitFailed'))
+      );
+      return undefined;
     }
-
-    // Read the canvas before navigating: it is reset when the builder unmounts.
-    const canvasLayout = graphtypeStore.canvasStore?.getCanvasLayout() ?? {};
-
-    void graphtypeStore.services.layouts?.migrate?.(graphTypeName, nextGraphTypeName, canvasLayout).catch(() => {});
   };
 
   const handleCreateGraphType = async () => {
-    if (submittingRef.current || readonlyMode) return;
+    if (submittingRef.current || readonlyMode || !graphTypeReady || commentsPending) return;
     setSubmissionError('');
     if (!validateSchema()) return;
-    let gql: string;
-    if (mode === GraphTypeBuildMode.Edit) {
+    if (mode === GraphTypeBuildMode.Edit && !isLegacyRename()) {
       const conflicts = detectNameConflicts();
-      if (conflicts.length > 0) {
-        setSubmissionError(t('nameConflictError', { ns: 'graphtype', names: conflicts.join(', ') }));
+      if (conflicts.length) {
+        setSubmissionError(t('nameConflictError', { names: conflicts.join(', ') }));
         return;
       }
-      gql = getAlterGraphTypeNgql();
-      if (!gql.trim().length) {
-        setSubmissionError(t('updateContentEmptyError', { ns: 'graphtype' }));
-        return;
-      }
-    } else {
-      gql = getCreateGraphTypeNgql();
+    }
+    const current = prepareStatements();
+    if (!current) return;
+    // A version or metadata retry can change the plan while the preview is open.
+    if (current.length !== previewSteps.length || current.some(({ gql }, i) => gql !== previewSteps[i].gql)) {
+      setPreviewSteps(current);
+      setSubmissionError(t(current.length ? 'previewChanged' : 'updateContentEmptyError'));
+      return;
+    }
+    const steps = previewSteps;
+    if (!steps.length) {
+      setSubmissionError(t('updateContentEmptyError'));
+      return;
     }
 
+    const previousName = schema?.graphtypeName;
+    const nextName = form.getValues('graphTypeName');
     const request = Symbol('graph-type-submission');
     submittingRef.current = request;
     setIsSubmitting(true);
     const fallback = t('graphTypeSubmitFailed', { ns: 'graphtype' });
+    let completed = 0;
+    const showFailure = (error: unknown) => {
+      const detail = getGraphTypeSubmissionError(error, fallback);
+      setSubmissionError(completed ? t('partialGraphTypeSave', { completed, total: steps.length, detail }) : detail);
+      setPreviewSteps(steps.slice(completed));
+    };
     try {
-      // This page owns persistent feedback; suppress the fetcher's transient toast.
-      const res = await graphtypeStore.services.execute(gql, { errTip: false });
-      if (submittingRef.current !== request) return;
-      if (res?.code !== 0) {
-        setSubmissionError(getGraphTypeSubmissionError(res, fallback));
-        return;
+      for (const { gql, saved } of steps) {
+        const res = await graphtypeStore.services.execute(gql, {
+          errTip: false,
+          ...(schema?.signal ? { signal: schema.signal } : {}),
+        });
+        if (submittingRef.current !== request || schema?.signal?.aborted) return;
+        if (res?.code !== 0) {
+          showFailure(res);
+          return;
+        }
+        completed += 1;
+        catalog?.invalidateGraphTypeMetadata(previousName ?? nextName);
+        if (saved) schema?.acceptSavedGraphType(saved);
+      }
+      if (mode === GraphTypeBuildMode.Edit && previousName && nextName && previousName !== nextName) {
+        // The detail page reads the new layout immediately. A failed migration must not undo a successful rename.
+        const layout = graphtypeStore.canvasStore?.getCanvasLayout() ?? {};
+        await graphtypeStore.services.layouts?.migrate?.(previousName, nextName, layout).catch(() => {});
+        if (submittingRef.current !== request || schema?.signal?.aborted) return;
       }
       message.success(
         t(mode === GraphTypeBuildMode.Edit ? 'alterGraphTypeSuccess' : 'createGraphTypeSuccess', { ns: 'graphtype' })
       );
-      if (mode === GraphTypeBuildMode.Edit) carryLayoutToRenamedGraphType();
-      onSaved?.(form.getValues('graphTypeName'));
+      onSaved?.(nextName);
     } catch (error) {
-      if (submittingRef.current === request) {
-        setSubmissionError(getGraphTypeSubmissionError(error, fallback));
-      }
+      if (submittingRef.current === request && !schema?.signal?.aborted) showFailure(error);
     } finally {
       if (submittingRef.current === request) {
         submittingRef.current = null;
@@ -431,6 +475,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
         name: values.graphTypeName,
         // ifNotExists: values.ifNotExists,
         schema: JSON.stringify({
+          comment: schema?.comment,
           nodes: nodeTypeList,
           edges: edgeTypeList,
         }),
@@ -443,30 +488,20 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
     })();
   };
 
-  const getNgql = async () => {
-    let ngql = '';
-    switch (mode) {
-      case GraphTypeBuildMode.Create:
-      case GraphTypeBuildMode.Sketch:
-        ngql = getCreateGraphTypeNgql();
-        break;
-      case GraphTypeBuildMode.Edit: {
-        const conflicts = detectNameConflicts();
-        if (conflicts.length > 0) {
-          message.error(t('nameConflictError', { ns: 'graphtype', names: conflicts.join(', ') }));
-        }
-        ngql = getAlterGraphTypeNgql();
-        break;
-      }
-      default:
-        break;
-    }
-    setCurNgql(ngql);
-  };
-
   const getBreadCrumbItems = () => [
     { title: t('graphtype', { ns: 'route' }) },
-    ...(props.graphTypeName ? [{ title: <TitleEllipsis title={props.graphTypeName} maxWidth={300} /> }] : []),
+    ...(props.graphTypeName
+      ? [
+          {
+            title: (
+              <TitleEllipsis
+                title={props.graphTypeName}
+                description={commentsEnabled && existing ? schema?.comment : undefined}
+              />
+            ),
+          },
+        ]
+      : []),
     ...(mode === GraphTypeBuildMode.Readonly
       ? []
       : [
@@ -509,29 +544,23 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
   return (
     <ContentContainer ref={rootRef}>
       <Box display="flex" justifyContent="space-between">
-        <BreadCrumbs
-          onBack={() => {
-            onBack?.();
-          }}
-          items={getBreadCrumbItems()}
-          slotProps={{
-            container: {
-              sx: { mb: 2 },
-            },
-          }}
-        />
+        <Box display="flex" alignItems="center" gap={1} mb={2} minWidth={0} mr={1}>
+          <BreadCrumbs onBack={onBack} items={getBreadCrumbItems()} />
+        </Box>
         {readonlyMode && (
-          <Button
-            variant="outlined"
-            startIcon={<EditFilled />}
-            onClick={() => {
-              const { graphTypeName } = params;
-              if (!graphTypeName) return;
-              onEdit?.(graphTypeName);
-            }}
-          >
-            {t('editGraphType', { ns: 'graphtype' })}
-          </Button>
+          <Box flexShrink={0}>
+            <Button
+              variant="outlined"
+              startIcon={<EditFilled />}
+              onClick={() => {
+                const { graphTypeName } = params;
+                if (!graphTypeName) return;
+                onEdit?.(graphTypeName);
+              }}
+            >
+              {t('editGraphType', { ns: 'graphtype' })}
+            </Button>
+          </Box>
         )}
         {mode === GraphTypeBuildMode.Edit && (
           <Button
@@ -549,14 +578,45 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
         )}
       </Box>
       {submissionError && (
-        <Alert severity="error" sx={{ mb: 2, flexShrink: 0 }}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2, flexShrink: 0 }}
+          action={
+            !graphTypeReady &&
+            !schema?.loadingGraphType && (
+              <Button size="small" color="inherit" onClick={retryGraphType}>
+                {t('common:retry')}
+              </Button>
+            )
+          }
+        >
           {submissionError}
         </Alert>
       )}
-      <StepContainer display={curStep === CreateGraphTypeStep.create ? 'flex' : 'none'}>
-        <Box display="flex" alignItems="center" position="relative">
+      {graphTypeReady && (schema?.commentReadError !== undefined || catalog?.commentSupport === 'unavailable') && (
+        <Alert
+          severity="warning"
+          sx={{ mb: 2, flexShrink: 0 }}
+          action={
+            <Button size="small" color="inherit" disabled={commentsPending || isSubmitting} onClick={retryComments}>
+              {t('common:retry')}
+            </Button>
+          }
+        >
+          {catalog?.commentSupport === 'unavailable'
+            ? t('commentVersionUnavailable')
+            : schema?.commentReadError || t('commentLoadFailed')}
+        </Alert>
+      )}
+      {schema?.loadingGraphType && <CircularProgress size={24} sx={{ alignSelf: 'center', mt: 2 }} />}
+      <StepContainer
+        display={
+          graphTypeReady && !schema?.loadingGraphType && curStep === CreateGraphTypeStep.create ? 'flex' : 'none'
+        }
+      >
+        <Box display="flex" alignItems="center" flexWrap="wrap" gap={1}>
           {!readonlyMode && (
-            <ActionContainer sx={{ position: 'absolute', left: 0, top: 0 }}>
+            <ActionContainer sx={{ gap: 1, maxWidth: '100%' }}>
               <FormContainer
                 formContext={form}
                 handleSubmit={(e) => {
@@ -565,7 +625,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
                 }}
                 FormProps={{
                   style: {
-                    width: '100%',
+                    flexShrink: 0,
                   },
                 }}
               >
@@ -579,9 +639,14 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
                   inputProps={{ disabled: curStep === CreateGraphTypeStep.preview }}
                 />
               </FormContainer>
+              {!existing && commentsEnabled && schema && (
+                <Box width={200} minWidth={0}>
+                  <CommentPopover value={schema.comment} onChange={schema.updateComment} />
+                </Box>
+              )}
             </ActionContainer>
           )}
-          <Container maxWidth="md" sx={{ justifyContent: 'center', display: 'flex' }}>
+          <Container maxWidth={false} sx={{ width: 'auto', flexGrow: 1, justifyContent: 'center', display: 'flex' }}>
             <ButtonGroup
               sx={{
                 height: '36px',
@@ -628,7 +693,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
           </TableContainer>
         )}
       </StepContainer>
-      {curStep === CreateGraphTypeStep.preview && <Preview ngql={curNgql} />}
+      {curStep === CreateGraphTypeStep.preview && <Preview ngql={formatGraphTypePreview(previewSteps)} />}
       {!readonlyMode && (
         <FooterContainer sx={{ zIndex: theme.zIndex.drawer }}>
           {curStep === CreateGraphTypeStep.create &&
@@ -649,7 +714,12 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
             {t('previous', { ns: 'graphtype' })}
           </Button>
           {curStep === CreateGraphTypeStep.create && (
-            <Button variant="contained" sx={{ ml: '10px', width: '120px' }} onClick={handeNextClick}>
+            <Button
+              variant="contained"
+              sx={{ ml: '10px', width: '120px' }}
+              disabled={!graphTypeReady || schema?.loadingGraphType || commentsPending}
+              onClick={handeNextClick}
+            >
               {t('preview', { ns: 'graphtype' })}
             </Button>
           )}
@@ -658,6 +728,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
               variant="contained"
               sx={{ ml: '10px', minWidth: '120px' }}
               onClick={handleCreateGraphType}
+              disabled={commentsPending}
               loading={isSubmitting}
             >
               {(mode === GraphTypeBuildMode.Create || mode === GraphTypeBuildMode.Sketch) &&

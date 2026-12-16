@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
-import { Typography, useTheme, Button, Box, Container, Grid, PopoverProps, IconButton } from '@mui/material';
+import { Alert, Typography, useTheme, Button, Box, Container, Grid, PopoverProps, IconButton } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import {
   SpaceDashboardFilled,
@@ -24,6 +24,8 @@ import emptyGraphTypeDarkImg from '../../assets/images/empty-graph-type-dark.svg
 import TitleEllipsis from '../../shared/TitleEllipsis/index';
 import DeleteGraphTypeModal from '../DeleteGraphTypeDialog/index';
 import PageLoading from '../../shared/PageLoading/index';
+import { CatalogCommentDialog } from '../CatalogCommentDialog';
+import { CommentIcon, CommentPreview } from '../CommentPopover';
 
 export interface GraphTypeListProps {
   sketches?: Pick<SketchServices, 'list'>;
@@ -44,6 +46,8 @@ function GraphTypeList({ onCreate, onView, onEdit, onSketches, sketches }: Graph
   const [importDataLoading, setImportDataLoading] = useState<boolean>(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState<boolean>(false);
   const [deleteModalGraphType, setDeleteModalGraphType] = useState<string | null>(null);
+  const [commentType, setCommentType] = useState<string>();
+  const readComment = useCallback(() => schemaStore.getGraphTypeComment(commentType!), [schemaStore, commentType]);
 
   const curDDL = useRef<string>('');
 
@@ -51,6 +55,7 @@ function GraphTypeList({ onCreate, onView, onEdit, onSketches, sketches }: Graph
 
   useEffect(() => {
     let mounted = true;
+    const release = schemaStore.observeCardList('graph-types');
 
     void initGraphTypes()
       .catch(() => {})
@@ -63,6 +68,7 @@ function GraphTypeList({ onCreate, onView, onEdit, onSketches, sketches }: Graph
 
     return () => {
       mounted = false;
+      release();
     };
   }, []);
 
@@ -101,12 +107,12 @@ function GraphTypeList({ onCreate, onView, onEdit, onSketches, sketches }: Graph
     }
   };
 
-  const navigateToGraphType = (graphType: GraphType, type: 'view' | 'edit') => () => {
+  const navigateToGraphType = (graphType: GraphType) => () => {
     const key = generateTreeNodeKey(SchemaItemType.GraphTypeDescItem, {
       graphTypeName: graphType.graph_type,
     });
     schemaStore.updateSelectedKeys([key]);
-    (type === 'view' ? onView : onEdit)?.(graphType.graph_type);
+    (onView ?? onEdit)?.(graphType.graph_type);
   };
 
   const handleDeleteGraphType = async () => {
@@ -122,12 +128,19 @@ function GraphTypeList({ onCreate, onView, onEdit, onSketches, sketches }: Graph
 
   const renderListCardActions = (graphType: GraphType) => {
     return [
-      // <Button onClick={navigateToGraphType(graphType, 'view')} key={1} variant="outlined" sx={{ mr: 1 }}>
-      //   {t('viewGraphType', { ns: 'graphtype' })}
-      // </Button>,
       <Dropdown
         key={2}
         items={[
+          ...(schemaStore.commentSupport === 'supported'
+            ? [
+                {
+                  icon: <CommentIcon />,
+                  label: t('editComment'),
+                  key: 'comment',
+                  onClick: () => setCommentType(graphType.graph_type),
+                },
+              ]
+            : []),
           {
             icon: <RemoveRedeyeFilled color="primary" />,
             label: <Typography color="primary">{t('viewDDL', { ns: 'graphtype' })}</Typography>,
@@ -161,6 +174,8 @@ function GraphTypeList({ onCreate, onView, onEdit, onSketches, sketches }: Graph
         }}
       >
         <IconButton
+          size="small"
+          aria-label={t('common:manage')}
           onClick={(e) => {
             e.stopPropagation();
           }}
@@ -226,30 +241,46 @@ function GraphTypeList({ onCreate, onView, onEdit, onSketches, sketches }: Graph
           )}
         </Box>
       </Box>
+      {schemaStore.commentSupport === 'unavailable' && (
+        <Alert
+          variant="outlined"
+          severity="warning"
+          action={
+            <Button color="inherit" size="small" onClick={initGraphTypes}>
+              {t('common:retry')}
+            </Button>
+          }
+        >
+          {t('commentVersionUnavailable')}
+        </Alert>
+      )}
       <Box width="100%">
-        <Grid container spacing={3} mt={theme.spacing(0.5)}>
+        <Grid container spacing={2} mt={theme.spacing(0.5)}>
           {currentSchema?.graphTypes?.length > 0 &&
             (currentSchema?.graphTypes || []).map((graphType, index) => (
-              <Grid size={{ xl: 4, xs: 6 }} key={`schema_graphTypes_${index}`}>
+              <Grid size={{ xs: 12, md: 6, xl: 4 }} key={`schema_graphTypes_${index}`}>
                 <ListCard
                   title={
                     <TitleEllipsis
                       title={graphType.graph_type}
-                      maxWidth={400}
                       slotProps={{
-                        sx: {
-                          fontWeight: 500,
-                          fontSize: 16,
-                        },
+                        maxWidth: '100%',
+                        fontWeight: 500,
+                        fontSize: 15,
                       }}
                     />
                   }
-                  icon={<SpaceDashboardFilled sx={{ mr: theme.spacing(1) }} fontSize="small" />}
-                  onClick={navigateToGraphType(graphType, 'view')}
+                  icon={<SpaceDashboardFilled sx={{ fontSize: 17 }} />}
+                  description={
+                    schemaStore.commentSupport === 'supported' && graphType.comment?.trim() ? (
+                      <CommentPreview value={graphType.comment} label={t('comment')} />
+                    ) : undefined
+                  }
+                  onClick={navigateToGraphType(graphType)}
                   infos={[
                     {
                       label: `${t('common:owner')}`,
-                      value: <TitleEllipsis title={graphType.owner} maxWidth={200} />,
+                      value: <TitleEllipsis title={graphType.owner} slotProps={{ variant: 'inherit' }} />,
                     },
                   ]}
                   actions={
@@ -297,6 +328,14 @@ function GraphTypeList({ onCreate, onView, onEdit, onSketches, sketches }: Graph
         onCancel={() => setDeleteModalOpen(false)}
         onOk={handleDeleteGraphType}
       />
+      {commentType && (
+        <CatalogCommentDialog
+          key={`${currentSchema.path}:${commentType}`}
+          read={readComment}
+          onClose={() => setCommentType(undefined)}
+          save={(value) => schemaStore.alterGraphTypeComment(commentType, value)}
+        />
+      )}
     </Container>
   );
 }

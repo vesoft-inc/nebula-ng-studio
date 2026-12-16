@@ -11,6 +11,7 @@ import { useGraphTypeStore } from '../../context';
 import { INodeTypeItem, IProperty } from '../../../schema/types';
 import { useCallback, useState } from 'react';
 import { getLabelColor } from '../../../shared/utilities';
+import { CommentSummary } from '../../../schema/CommentPopover';
 
 interface NodeTypeTableProps {
   readonly?: boolean;
@@ -18,7 +19,9 @@ interface NodeTypeTableProps {
 
 function NodeTypeTable(props: NodeTypeTableProps) {
   const { readonly } = props;
-  const { schemaStore } = useGraphTypeStore();
+  const { schemaStore, catalog } = useGraphTypeStore();
+  const commentsEnabled = catalog?.commentSupport === 'supported';
+  void schemaStore?.canvasRevision;
   const { t } = useTranslation(['graphtype']);
   const [modalOpen, setModalOpen] = useState(false);
   const [editNodeType, setEditNodeType] = useState<INodeTypeItem | undefined>();
@@ -80,6 +83,13 @@ function NodeTypeTable(props: NodeTypeTableProps) {
           }),
       },
     ];
+    if (commentsEnabled) {
+      columns.push({
+        accessorKey: 'comment',
+        header: t('comment'),
+        Cell: ({ row }) => <CommentSummary value={row.original.comment} />,
+      });
+    }
     if (!readonly) {
       columns.push({
         header: t('operation', { ns: 'graphtype' }),
@@ -128,8 +138,17 @@ function NodeTypeTable(props: NodeTypeTableProps) {
           accessorKey: 'default',
           header: t('defaultValue', { ns: 'graphtype' }),
         },
+        ...(commentsEnabled
+          ? [
+              {
+                accessorKey: 'comment',
+                header: t('comment'),
+                Cell: ({ row }) => <CommentSummary value={row.original.comment} />,
+              } as MRT_ColumnDef<IProperty>,
+            ]
+          : []),
       ] as MRT_ColumnDef<IProperty>[],
-    []
+    [t, commentsEnabled]
   );
 
   const handleCreateNodeType = () => {
