@@ -13,6 +13,8 @@ export default {
   commentVersionUnavailable: 'Could not check whether the database supports comments.',
   propertyCommentUnavailable: 'Reload the comment for "{{property}}" before modifying this property.',
   partialGraphTypeSave: 'Saved {{completed}} of {{total}} statements. {{detail}}',
+  previewChanged: 'The DDL has changed. Review the updated preview and confirm again.',
+  propertyNameConflict: 'The property name “{{property}}” is already in use. Save the conflicting changes separately.',
   createGraphFailed: 'Could not create the graph.',
   sketchBtn: 'Sketch ({{ number }})',
   sketch: 'Sketch',

@@ -27,6 +27,8 @@ import {
   formatGraphTypePreview,
   generateAlterGraphTypeSteps,
   generateCreateGraphTypeGQL,
+  type GraphTypeStep,
+  PropertyNameConflictError,
   UnloadedPropertyCommentError,
 } from './VisualBuilder/util';
 import { CloseFilled, EditFilled } from '@vesoft-inc/icons';
@@ -81,16 +83,18 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
   const graphtypeStore = useGraphTypeStore();
   const [curTab, setCurTab] = useState<CreateFunction>(CreateFunction.VisualBuilder);
   const message = useModal().message;
-  const [curNgql, setCurNgql] = useState('');
+  const [previewSteps, setPreviewSteps] = useState<(GraphTypeStep | { gql: string; saved?: never })[]>([]);
   const [pendingInvalidItem, setPendingInvalidItem] = useState<ActiveItemInfo | null>(null);
   const [submissionError, setSubmissionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [retryingComments, setRetryingComments] = useState(false);
   const submittingRef = useRef<symbol | null>(null);
   const readonlyMode = mode === GraphTypeBuildMode.Readonly;
   const existing = mode === GraphTypeBuildMode.Edit || readonlyMode;
   const { schemaStore: schema, catalog } = graphtypeStore;
   const commentsEnabled = catalog?.commentSupport === 'supported';
   const graphTypeReady = !existing || (!!schema && schema.graphTypeLoaded !== false);
+  const commentsPending = retryingComments || schema?.loadingComments;
 
   const FunctionTabs = useMemo<FunctionTabs[]>(
     () => [
@@ -137,9 +141,11 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
 
   useEffect(() => {
     setCurStep(CreateGraphTypeStep.create); // Reset to initial status on location change (menu item changed)
+    setPreviewSteps([]);
     setPendingInvalidItem(null);
     setSubmissionError('');
     setIsSubmitting(false);
+    setRetryingComments(false);
     submittingRef.current = null;
     graphtypeStore.updateMode(mode);
     const load = (pending?: Promise<unknown>) =>
@@ -215,23 +221,29 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
 
   const handeNextClick = () => {
     form.handleSubmit(() => {
-      if (!graphTypeReady || !validateSchema()) return;
+      if (!graphTypeReady || commentsPending || !validateSchema()) return;
       const steps = prepareStatements();
       if (!steps) return;
-      setCurNgql(formatGraphTypePreview(steps));
+      setPreviewSteps(steps);
       setCurStep(CreateGraphTypeStep.preview);
     })();
   };
 
   const handlePreviousClick = () => {
+    setPreviewSteps([]);
     setCurStep(curStep - 1);
   };
 
   const retryComments = async () => {
-    await catalog?.loadCommentSupport();
-    if (schema?.signal.aborted || !existing) return;
-    graphtypeStore.canvasStore?.selectItem(null);
-    await schema?.loadGraphTypeComments();
+    setRetryingComments(true);
+    try {
+      await catalog?.loadCommentSupport();
+      if (schema?.signal.aborted || !existing) return;
+      graphtypeStore.canvasStore?.selectItem(null);
+      await schema?.loadGraphTypeComments();
+    } finally {
+      if (!schema?.signal.aborted) setRetryingComments(false);
+    }
   };
 
   const retryGraphType = async () => {
@@ -298,6 +310,10 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
     try {
       return getAlterSteps();
     } catch (error) {
+      if (error instanceof PropertyNameConflictError) {
+        setSubmissionError(t('propertyNameConflict', { property: error.message }));
+        return undefined;
+      }
       setSubmissionError(
         error instanceof UnloadedPropertyCommentError
           ? t('propertyCommentUnavailable', { property: error.property })
@@ -308,7 +324,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
   };
 
   const handleCreateGraphType = async () => {
-    if (submittingRef.current || readonlyMode || !graphTypeReady) return;
+    if (submittingRef.current || readonlyMode || !graphTypeReady || commentsPending) return;
     setSubmissionError('');
     if (!validateSchema()) return;
     if (mode === GraphTypeBuildMode.Edit && !isLegacyRename()) {
@@ -318,8 +334,15 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
         return;
       }
     }
-    const steps = prepareStatements();
-    if (!steps) return;
+    const current = prepareStatements();
+    if (!current) return;
+    // A version or metadata retry can change the plan while the preview is open.
+    if (current.length !== previewSteps.length || current.some(({ gql }, i) => gql !== previewSteps[i].gql)) {
+      setPreviewSteps(current);
+      setSubmissionError(t(current.length ? 'previewChanged' : 'updateContentEmptyError'));
+      return;
+    }
+    const steps = previewSteps;
     if (!steps.length) {
       setSubmissionError(t('updateContentEmptyError'));
       return;
@@ -330,13 +353,12 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
     const request = Symbol('graph-type-submission');
     submittingRef.current = request;
     setIsSubmitting(true);
-    setCurNgql(formatGraphTypePreview(steps));
     const fallback = t('graphTypeSubmitFailed', { ns: 'graphtype' });
     let completed = 0;
     const showFailure = (error: unknown) => {
       const detail = getGraphTypeSubmissionError(error, fallback);
       setSubmissionError(completed ? t('partialGraphTypeSave', { completed, total: steps.length, detail }) : detail);
-      setCurNgql(formatGraphTypePreview(steps.slice(completed)));
+      setPreviewSteps(steps.slice(completed));
     };
     try {
       for (const { gql, saved } of steps) {
@@ -576,12 +598,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
           severity="warning"
           sx={{ mb: 2, flexShrink: 0 }}
           action={
-            <Button
-              size="small"
-              color="inherit"
-              disabled={schema?.loadingComments || isSubmitting}
-              onClick={retryComments}
-            >
+            <Button size="small" color="inherit" disabled={commentsPending || isSubmitting} onClick={retryComments}>
               {t('common:retry')}
             </Button>
           }
@@ -676,7 +693,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
           </TableContainer>
         )}
       </StepContainer>
-      {curStep === CreateGraphTypeStep.preview && <Preview ngql={curNgql} />}
+      {curStep === CreateGraphTypeStep.preview && <Preview ngql={formatGraphTypePreview(previewSteps)} />}
       {!readonlyMode && (
         <FooterContainer sx={{ zIndex: theme.zIndex.drawer }}>
           {curStep === CreateGraphTypeStep.create &&
@@ -700,7 +717,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
             <Button
               variant="contained"
               sx={{ ml: '10px', width: '120px' }}
-              disabled={!graphTypeReady || schema?.loadingGraphType || schema?.loadingComments}
+              disabled={!graphTypeReady || schema?.loadingGraphType || commentsPending}
               onClick={handeNextClick}
             >
               {t('preview', { ns: 'graphtype' })}
@@ -711,6 +728,7 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
               variant="contained"
               sx={{ ml: '10px', minWidth: '120px' }}
               onClick={handleCreateGraphType}
+              disabled={commentsPending}
               loading={isSubmitting}
             >
               {(mode === GraphTypeBuildMode.Create || mode === GraphTypeBuildMode.Sketch) &&

@@ -342,7 +342,9 @@ function NodeTypeConfigForm(props: NodeTypeConfigFormProps) {
                     rules={{
                       required: 'Required',
                       validate: (value: string) => {
-                        return fields.find((p, i) => i !== index && p.name === value) ? 'Duplicate' : true;
+                        return form.getValues('properties').some((p, i) => i !== index && p.name === value)
+                          ? 'Duplicate'
+                          : true;
                       },
                     }}
                     name={`properties.${index}.name`}

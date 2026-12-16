@@ -186,6 +186,26 @@ describe('existing node editing', () => {
     expect(ddl).not.toContain('DROP PROPERTIES');
   });
 
+  it('allows a new property to use the name released in the same node dialog', async () => {
+    const user = userEvent.setup();
+    render(<Editor />);
+    await user.click(screen.getByRole('button', { name: 'Edit node' }));
+    const dialog = screen.getByRole('dialog');
+    await addProperty(user, 'id', dialog);
+    const [key] = within(dialog).getAllByRole('textbox', { name: /propName/ });
+    await user.clear(key);
+    await user.type(key, 'person_id');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const node = mocks.schema.nodeTypeList[0];
+    expect(node.properties.map((p) => p.name)).toEqual(['person_id', 'id']);
+    const ddl = generateAlterGraphTypeGQL(
+      { graphTypeName: 'people', nodeTypeList: mocks.schema.originalNodeTypeList, edgeTypeList: [] },
+      { graphTypeName: 'people', nodeTypeList: [node], edgeTypeList: [] }
+    );
+    expect(ddl).toMatch(/RENAME PROPERTIES {`id` TO `person_id`}[\s\S]+ADD PROPERTIES {`id` STRING}/);
+  });
+
   it('locks the existing key definition while leaving regular property additions editable', async () => {
     const user = userEvent.setup();
     render(<Editor />);

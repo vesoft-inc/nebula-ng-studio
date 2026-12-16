@@ -8,6 +8,7 @@ import {
   generateAlterGraphTypeSteps,
   generateCreateGraphTypeGQL,
   parsePropertyDataType,
+  PropertyNameConflictError,
   UnloadedPropertyCommentError,
 } from './util';
 import { readGraphTypeComments } from '@vesoft-inc/studio-core/graph';
@@ -69,7 +70,7 @@ describe('schema comment DDL', () => {
     const current = cloneDeep(original);
     original.edgeTypeList[0].properties[0].default = current.edgeTypeList[0].properties[0].default = '1';
     const since = original.edgeTypeList[0].properties[0];
-    const propertyDefinitions = new Map([[since.id, 'DECIMAL(12, 2) NOT NULL DEFAULT 1.00']]);
+    const propertyDefinitions = new Map([[since.id, { definition: 'DECIMAL(12, 2) NOT NULL DEFAULT 1.00' }]]);
     current.nodeTypeList[0].properties[0].comment = 'Identifier';
     current.edgeTypeList[0].properties[0].comment = '';
     current.nodeTypeList[0].comment = '';
@@ -97,6 +98,66 @@ describe('schema comment DDL', () => {
       UnloadedPropertyCommentError
     );
   });
+
+  it.each(['nodeTypeList', 'edgeTypeList'] as const)(
+    'adds a replacement property only after its old name is free in %s',
+    (collection) => {
+      const original = schema();
+      original[collection][0].properties.push(new IProperty({ name: 'category', comment: 'old' }));
+      const current = cloneDeep(original);
+      const properties = current[collection][0].properties;
+      properties[1].name = 'kind';
+      properties[1].comment = 'moved';
+      const replacement = new IProperty({ name: 'category', comment: 'replacement' });
+      properties.push(replacement);
+      const steps = generateAlterGraphTypeSteps(original, current);
+      expect(steps.map(({ gql }) => gql)).toEqual([
+        expect.stringContaining('MODIFY PROPERTIES {`category` STRING COMMENT "moved"}'),
+        expect.stringContaining('RENAME PROPERTIES {`category` TO `kind`}'),
+        expect.stringContaining('ADD PROPERTIES {`category` STRING COMMENT "replacement"}'),
+      ]);
+      expect(steps.map(({ saved }) => saved[collection][0].properties.slice(1).map((p) => p.name))).toEqual([
+        ['category'],
+        ['kind'],
+        ['kind', 'category'],
+      ]);
+      for (const [index, { saved }] of steps.entries()) {
+        expect(generateAlterGraphTypeSteps(saved, current).map((step) => step.gql)).toEqual(
+          steps.slice(index + 1).map((step) => step.gql)
+        );
+      }
+    }
+  );
+
+  it('rejects deleting and re-creating a property with the same name instead of dropping its data', () => {
+    const original = schema();
+    original.nodeTypeList[0].properties.push(new IProperty({ name: 'category', comment: 'old' }));
+    const current = cloneDeep(original);
+    current.nodeTypeList[0].properties[1] = new IProperty({ name: 'category', comment: 'replacement' });
+    expect(() => generateAlterGraphTypeSteps(original, current)).toThrow(PropertyNameConflictError);
+  });
+
+  it.each(['welcome', "O'Neil", 'line\nnext', 'a\\b'])(
+    'keeps a saved STRING default %j quoted when editing again after a failed rename',
+    (value) => {
+      const original = schema();
+      original.nodeTypeList[0].properties.push(new IProperty({ name: 'category', comment: 'old' }));
+      const current = cloneDeep(original);
+      current.graphTypeName = 'Friends';
+      const property = current.nodeTypeList[0].properties[1];
+      property.default = value;
+      const [first, rename] = generateAlterGraphTypeSteps(original, current);
+      expect(first.gql).toContain("STRING DEFAULT '");
+      expect(rename.gql).toContain('RENAME GRAPH TYPE');
+      property.comment = 'new';
+      const [retry] = generateAlterGraphTypeSteps(first.saved, current);
+      expect(retry.gql).toBe(first.gql.replace('COMMENT "old"', 'COMMENT "new"'));
+      property.nullable = false;
+      expect(generateAlterGraphTypeSteps(first.saved, current)[0].gql).toBe(
+        retry.gql.replace('STRING DEFAULT', 'STRING NOT NULL DEFAULT')
+      );
+    }
+  );
 
   it('modifies comments before conflicting renames and regenerates only the remaining statements', () => {
     const original = schema();

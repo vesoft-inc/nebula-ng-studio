@@ -13,6 +13,8 @@ export default {
   commentVersionUnavailable: '无法检查数据库是否支持注释。',
   propertyCommentUnavailable: '请重新加载「{{property}}」的注释后再修改该属性。',
   partialGraphTypeSave: '已执行 {{completed}} 条语句，共 {{total}} 条。{{detail}}',
+  previewChanged: 'DDL 已变更，请检查更新后的预览并再次确认。',
+  propertyNameConflict: '属性名「{{property}}」已被占用，请将冲突的修改分开提交。',
   createGraphFailed: '创建图失败。',
   sketchBtn: '草稿 ({{ number }})',
   sketch: '草稿',

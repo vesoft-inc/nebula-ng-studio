@@ -82,7 +82,7 @@ describe('schema editor instances and asynchronous loads', () => {
         'From DESCRIBE',
         'Name',
       ]);
-      expect(store.originalPropertyDefinitions.get(node.properties[1].id)).toBe('STRING');
+      expect(store.originalPropertyDefinitions.get(node.properties[1].id)?.definition).toBe('STRING');
       expect(execute.mock.calls.filter(([gql]) => gql.startsWith('SHOW CREATE GRAPH TYPE'))).toHaveLength(2);
     } finally {
       catalog.destroy();

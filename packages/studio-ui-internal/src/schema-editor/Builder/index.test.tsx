@@ -8,6 +8,7 @@ import { themeStore } from '../../theme/index';
 import { GraphTypeBuildMode, IEdgeTypeItem, INodeTypeItem, IProperty } from '../../schema/types';
 import { PropertyDataType } from '@vesoft-inc/studio-core/contracts';
 import { StrictMode } from 'react';
+import { makeObservable, observable, runInAction } from 'mobx';
 import { generateCreateGraphTypeGQL, type generateAlterGraphTypeSteps } from './VisualBuilder/util';
 import GraphTypeBuilder from './index';
 
@@ -25,6 +26,7 @@ const mocks = vi.hoisted(() => ({
     invalidateGraphTypeMetadata: vi.fn(),
   },
   schema: {
+    signal: undefined as AbortSignal | undefined,
     graphtypeName: 'people',
     nodeTypeList: [] as INodeTypeItem[],
     edgeTypeList: [] as IEdgeTypeItem[],
@@ -33,11 +35,13 @@ const mocks = vi.hoisted(() => ({
     originalComment: undefined as string | undefined,
     comment: undefined as string | undefined,
     acceptSavedGraphType: vi.fn(),
+    loadGraphTypeComments: vi.fn(),
     transformGraphTypeToEditorFromDDL: vi.fn(),
     transformGrapTypeBySketch: vi.fn(),
   },
   updateGraphTypesBySchema: vi.fn(),
 }));
+makeObservable(mocks.catalog, { commentSupport: observable });
 vi.mock('../context', () => {
   const store = {
     services: { execute: mocks.execGql, layouts: { migrate: mocks.migrate }, sketches: { create: mocks.createSketch } },
@@ -125,6 +129,7 @@ afterEach(() => {
 });
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.schema.signal = undefined;
   mocks.schema.graphtypeName = 'people';
   mocks.schema.nodeTypeList = [person()];
   mocks.schema.originalNodeTypeList = [];
@@ -139,6 +144,59 @@ beforeEach(() => {
 });
 
 describe('graph type validation and submission', () => {
+  it('requires confirmation of newly visible changes after retrying the version check in preview', async () => {
+    mocks.schema.signal = new AbortController().signal;
+    mocks.catalog.commentSupport = 'unavailable';
+    let finishProbe!: () => void;
+    mocks.catalog.loadCommentSupport.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        finishProbe = resolve;
+      });
+      runInAction(() => {
+        mocks.catalog.commentSupport = 'supported';
+      });
+    });
+    const original = person();
+    original.properties.push(new IProperty({ name: 'category', comment: 'old' }));
+    const current = new INodeTypeItem(original);
+    current.properties.pop();
+    mocks.schema.originalNodeTypeList = [original];
+    mocks.schema.nodeTypeList = [current];
+    const { user } = renderBuilder(GraphTypeBuildMode.Edit);
+    await user.type(screen.getByRole('textbox', { name: /graphTypeName/ }), '2');
+    await preview(user);
+    const rename = 'RENAME GRAPH TYPE `people` TO `people2`';
+    expect(screen.getByTestId('preview').textContent).toBe(rename);
+    await user.click(screen.getByRole('button', { name: 'common:retry' }));
+    const commit = screen.getByRole<HTMLButtonElement>('button', { name: 'commitEdit' });
+    expect(commit.disabled).toBe(true);
+    commit.click();
+    expect(mocks.execGql).not.toHaveBeenCalled();
+    finishProbe();
+    await waitFor(() => expect(mocks.schema.loadGraphTypeComments).toHaveBeenCalledOnce());
+    await waitFor(() => expect(commit.disabled).toBe(false));
+    await user.click(screen.getByRole('button', { name: 'commitEdit' }));
+    expect(mocks.execGql).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('previewChanged');
+    const drop = 'ALTER GRAPH TYPE `people` {\n  ALTER NODE `Person` DROP PROPERTIES {`category`}\n}';
+    expect(screen.getByTestId('preview').textContent).toBe(drop + ';\n\n' + rename);
+    await user.click(screen.getByRole('button', { name: 'commitEdit' }));
+    await waitFor(() => expect(mocks.saved).toHaveBeenCalledWith('people2'));
+    expect(mocks.execGql.mock.calls.map(([gql]) => gql.trimEnd())).toEqual([drop, rename]);
+  });
+
+  it('does not submit a valid draft changed behind the creation preview without another confirmation', async () => {
+    const { user } = renderBuilder();
+    await preview(user);
+    mocks.schema.nodeTypeList[0].properties.push(new IProperty({ name: 'extra' }));
+    await user.click(screen.getByRole('button', { name: 'createGraphType' }));
+    expect(mocks.execGql).not.toHaveBeenCalled();
+    const updated = screen.getByTestId('preview').textContent;
+    expect(updated).toContain('`extra` STRING');
+    await user.click(screen.getByRole('button', { name: 'createGraphType' }));
+    expect(mocks.execGql).toHaveBeenCalledWith(updated, { errTip: false });
+  });
+
   it('keeps unsaved statements in preview and retries only those after a partial save', async () => {
     mocks.catalog.commentSupport = 'supported';
     const original = person();

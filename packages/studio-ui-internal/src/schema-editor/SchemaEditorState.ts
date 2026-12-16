@@ -12,6 +12,7 @@ import {
   INodeTypeItem,
   IProperty,
   NodeLayoutMap,
+  type SavedPropertyDefinition,
   VisualInfo,
 } from '../schema/types';
 import type { SchemaEditorServices } from './services';
@@ -41,7 +42,7 @@ class SchemaStore {
   activeItem?: ActiveItemInfo;
   originalNodeTypeList: INodeTypeItem[] = [];
   originalEdgeTypeList: IEdgeTypeItem[] = [];
-  originalPropertyDefinitions: ReadonlyMap<string, string> = new Map();
+  originalPropertyDefinitions: ReadonlyMap<string, SavedPropertyDefinition> = new Map();
   originalComment?: string;
   comment?: string;
   loadingGraphType = false;
@@ -170,7 +171,8 @@ class SchemaStore {
                     ? parsed.definition.replace(/\s+DEFAULT\s+NULL$/i, '')
                     : parsed.definition;
                 const definition = property.nullable === false && !parsed.notNull ? `${declared} NOT NULL` : declared;
-                definitions.set(property.id, definition);
+                const defaultExpression = definitions.get(property.id)?.defaultExpression ?? property.default;
+                definitions.set(property.id, { definition, defaultExpression });
               }
               property.comment ??= parsed?.comment;
               const draftProperty = draftElement?.properties.find((item) => item.id === property.id);
@@ -208,7 +210,7 @@ class SchemaStore {
     comment?: string;
     nodeTypeList: INodeTypeItem[];
     edgeTypeList: IEdgeTypeItem[];
-    propertyDefinitions?: ReadonlyMap<string, string>;
+    propertyDefinitions?: ReadonlyMap<string, SavedPropertyDefinition>;
   }) => {
     // Capture only the state represented by the successful statement. Keep the user's desired draft.
     this.originalNodeTypeList = cloneDeep(state.nodeTypeList);

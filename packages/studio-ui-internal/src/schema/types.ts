@@ -22,6 +22,13 @@ import { SchemaItemType, VisualEditorType } from '../shared/constants';
 
 export const idSymbol = Symbol('id');
 export const styleSymbol = Symbol('style');
+
+/** SQL fragments retained separately from editable property values across partial saves. */
+export interface SavedPropertyDefinition {
+  definition: string;
+  defaultExpression?: string;
+}
+
 export class IProperty {
   name: string;
   comment?: string;
