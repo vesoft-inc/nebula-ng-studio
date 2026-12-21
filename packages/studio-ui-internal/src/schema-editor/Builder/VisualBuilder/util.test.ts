@@ -152,6 +152,27 @@ describe('schema comment DDL', () => {
     expect(() => generateAlterGraphTypeSteps(original, current)).toThrow(PropertyNameConflictError);
   });
 
+  it.each(['nodeTypeList', 'edgeTypeList'] as const)(
+    'encodes unchanged default text for the new property type in %s',
+    (collection) => {
+      const original = schema();
+      original[collection][0].properties.push(
+        new IProperty({ name: 'score', type: PropertyDataType.INT64, default: '42', comment: 'Score' })
+      );
+      const draft = cloneDeep(original);
+      draft.graphTypeName = 'Friends';
+      const score = draft[collection][0].properties[1];
+      score.type = PropertyDataType.STRING;
+      const [modified] = generateAlterGraphTypeSteps(original, draft);
+      expect(modified.gql).toContain('MODIFY PROPERTIES {`score` STRING DEFAULT \'42\' COMMENT "Score"}');
+
+      // The type change succeeded, but the graph type rename failed. The form still contains 42.
+      score.type = PropertyDataType.INT64;
+      const [retry] = generateAlterGraphTypeSteps(modified.saved, draft);
+      expect(retry.gql).toContain('MODIFY PROPERTIES {`score` INT64 DEFAULT 42 COMMENT "Score"}');
+    }
+  );
+
   it.each(['welcome', "O'Neil", 'line\nnext', 'a\\b'])(
     'keeps a saved STRING default %j quoted when editing again after a failed rename',
     (value) => {

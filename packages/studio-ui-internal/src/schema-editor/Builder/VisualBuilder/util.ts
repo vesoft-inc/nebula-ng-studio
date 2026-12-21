@@ -39,8 +39,11 @@ const annotation = (comment: string | undefined) => (comment ? ` ${commentClause
 
 const commentChanged = (before?: string, after?: string) => after !== undefined && after !== (before ?? '');
 
+const samePropertyType = (before: IProperty, after: IProperty) =>
+  generatePropertyType(before, true) === generatePropertyType(after, true);
+
 const sameDefinition = (before: IProperty, after: IProperty) =>
-  generatePropertyType(before, true) === generatePropertyType(after, true) &&
+  samePropertyType(before, after) &&
   (before.nullable === false) === (after.nullable === false) &&
   (before.default ?? '') === (after.default ?? '');
 
@@ -218,7 +221,7 @@ function generateDefaultValue(property: IProperty, original?: IProperty, saved?:
   const value = property.default;
   if (!value) return '';
   // DESCRIBE returns expressions, whereas a partial save retains the unquoted form value.
-  if (original?.default === value) return saved?.defaultExpression ?? value;
+  if (original?.default === value && samePropertyType(original, property)) return saved?.defaultExpression ?? value;
   if (property.type.includes('STRING')) {
     return `'${escapeStringLiteral(value).replace(/'/g, "\\'")}'`;
   }
