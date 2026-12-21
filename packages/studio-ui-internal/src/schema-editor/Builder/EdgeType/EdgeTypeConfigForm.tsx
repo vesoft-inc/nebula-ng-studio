@@ -14,7 +14,6 @@ import {
   Popover,
   useTheme,
   type ListProps,
-  Tooltip,
 } from '@mui/material';
 import {
   AutocompleteElement,
@@ -24,20 +23,20 @@ import {
   useFormContext,
   useFieldArray,
 } from 'react-hook-form-mui';
-import PopupState from 'material-ui-popup-state';
 import { EdgeDirectionType, MultiEdgeKeyMode, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
-import { Trans, useTranslation } from 'react-i18next';
-import { usePopupState, bindFocus, bindPopover, bindTrigger } from 'material-ui-popup-state/hooks';
+import { useTranslation } from 'react-i18next';
+import { usePopupState, bindFocus, bindPopover } from 'material-ui-popup-state/hooks';
 import { observer } from 'mobx-react-lite';
-import { CloseFilled, AddFilled, MoreVertFilled, HelpCircleOutline } from '@vesoft-inc/icons';
+import { CloseFilled, AddFilled } from '@vesoft-inc/icons';
 
 import { TypeInfoContainer, PropertyFormContainer, PropertyBodyCell, PropertyHeaderCell } from '../styles';
 import { GraphTypeBuildMode, IEdgeTypeItem, ILabelItem, INodeTypeItem, IProperty } from '../../../schema/types';
-import { DECIMAL_MAX_PRECISION, DECIMAL_MAX_SCALE } from '@vesoft-inc/studio-core/graph';
-import { DecimalFields, PropertyCheckbox } from '../PropertyControls';
+import { PropertyCheckbox, PropertySettings } from '../PropertyControls';
 import { getPropertyDecimalError } from '../validation';
+import { ReadonlyProperties } from '../ReadonlyProperties';
 import { getDuplicateValues } from '../../../shared/utilities';
 import { useGraphTypeStore } from '../../context';
+import { ReadonlyCommentField, compactCommentInput } from '../../../schema/CommentPopover';
 import ColorPicker from '../../../shared/ColorPicker/index';
 import { ColorBox } from '../VisualBuilder/styles';
 import { getPropertyFormValues, getPropertyModel } from '../formValues';
@@ -69,121 +68,16 @@ const directionOptions = [
   },
 ];
 
-function MoreAction({ index, readonly }: { index: number; readonly: boolean }) {
-  const form = useFormContext<IEdgeTypeItem>();
-  const properties = useWatch({
-    control: form.control,
-    name: 'properties',
-  });
-  const { t } = useTranslation(['graphtype']);
-  return (
-    <PopupState variant="popper" popupId={`moreaction-${index}`}>
-      {(popupState) => (
-        <>
-          <IconButton
-            size="small"
-            aria-label={t('propertySettings', { property: properties[index]?.name || index + 1 })}
-            {...bindTrigger(popupState)}
-          >
-            <MoreVertFilled />
-          </IconButton>
-          <Popover
-            {...bindPopover(popupState)}
-            anchorOrigin={{
-              vertical: 'bottom',
-              horizontal: 'right',
-            }}
-            transformOrigin={{
-              vertical: 'top',
-              horizontal: 40,
-            }}
-            disablePortal
-          >
-            <Box
-              width={560}
-              maxWidth="calc(100vw - 32px)"
-              minHeight={148}
-              padding={(theme) => `${theme.spacing(2)} ${theme.spacing(3)}`}
-            >
-              <Stack direction="row" sx={{ mt: 1 }}>
-                {/* <PropertyHeaderCell>
-                  <Typography>{t('isList', { ns: 'graphtype' })}</Typography>
-                </PropertyHeaderCell> */}
-                {properties[index]?.type === PropertyDataType.DECIMAL && (
-                  <PropertyHeaderCell>
-                    <Typography>{t('decimalPrecision', { ns: 'graphtype' })}</Typography>
-                    <Tooltip
-                      placement="top"
-                      arrow
-                      title={
-                        <Trans
-                          i18nKey="decimalPrecisionRange"
-                          values={{ max: DECIMAL_MAX_PRECISION }}
-                          t={t}
-                          ns={'graphtype'}
-                        />
-                      }
-                    >
-                      <HelpCircleOutline sx={{ ml: 1 }} fontSize="small" />
-                    </Tooltip>
-                  </PropertyHeaderCell>
-                )}
-                {properties[index]?.type === PropertyDataType.DECIMAL && (
-                  <PropertyHeaderCell>
-                    <Typography>{t('decimalScale', { ns: 'graphtype' })}</Typography>
-                    <Tooltip
-                      placement="top"
-                      arrow
-                      title={
-                        <Trans i18nKey="decimalScaleRange" values={{ max: DECIMAL_MAX_SCALE }} t={t} ns={'graphtype'} />
-                      }
-                    >
-                      <HelpCircleOutline sx={{ ml: 1 }} fontSize="small" />
-                    </Tooltip>
-                  </PropertyHeaderCell>
-                )}
-                <PropertyHeaderCell>
-                  <Typography>Nullable</Typography>
-                </PropertyHeaderCell>
-                <PropertyHeaderCell>
-                  <Typography>{t('defaultValue', { ns: 'graphtype' })}</Typography>
-                </PropertyHeaderCell>
-              </Stack>
-              <Stack direction="row" sx={{ mt: 1 }}>
-                {properties[index]?.type === PropertyDataType.DECIMAL && (
-                  <DecimalFields index={index} disabled={readonly} />
-                )}
-                <PropertyBodyCell>
-                  <PropertyCheckbox
-                    name={`properties.${index}.nullable`}
-                    disabled={readonly}
-                    label={t('nullable', { ns: 'graphtype' })}
-                  />
-                </PropertyBodyCell>
-                <PropertyBodyCell>
-                  <TextFieldElement
-                    size="small"
-                    name={`properties.${index}.default`}
-                    InputProps={{ disabled: readonly }}
-                  />
-                </PropertyBodyCell>
-              </Stack>
-            </Box>
-          </Popover>
-        </>
-      )}
-    </PopupState>
-  );
-}
-
 function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
   const { hasSrcAndDstNode, colorPicker, slotProps, onChange } = props;
   const theme = useTheme();
   const { t } = useTranslation(['graphtype']);
-  const { schemaStore, mode } = useGraphTypeStore();
+  const { schemaStore, mode, catalog } = useGraphTypeStore();
   const nodeTypeList = schemaStore?.nodeTypeList;
   const readonly = mode === GraphTypeBuildMode.Readonly;
   const form = useFormContext<IEdgeTypeItem>();
+  const commentsEnabled = catalog?.commentSupport === 'supported';
+  const comment = useWatch({ control: form.control, name: 'comment' });
 
   const defaultValues = form.formState.defaultValues;
 
@@ -303,6 +197,21 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
   });
 
   const targetId = form.formState.defaultValues?.id;
+  const originalEdge = schemaStore?.originalEdgeTypeList?.find((item) => item.id === targetId);
+  const propertyActions = (index: number) => (
+    <Box display="flex" alignItems="center">
+      <PropertySettings
+        index={index}
+        property={properties[index]}
+        commentsEnabled={commentsEnabled}
+        originalProperties={originalEdge?.properties}
+      />
+      <IconButton onClick={handleDelete(index)}>
+        <CloseFilled />
+      </IconButton>
+    </Box>
+  );
+
   useEffect(() => {
     if (!targetId) {
       return;
@@ -311,6 +220,7 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
       new IEdgeTypeItem({
         id: targetId,
         name,
+        comment,
         labels: selectedLabelOptions,
         direction,
         srcNode,
@@ -325,6 +235,7 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
   }, [
     targetId,
     name,
+    comment,
     direction,
     srcNode,
     dstNode,
@@ -335,11 +246,11 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
     onChange,
   ]);
 
-  return (
-    <PropertyFormContainer>
+  const typeInfo = (
+    <>
       <TypeInfoContainer>
         <Typography sx={{ mb: theme.spacing(2) }}>{t('edgeType', { ns: 'graphtype' })}</Typography>
-        <Grid container rowSpacing={3}>
+        <Grid container rowSpacing={readonly ? 2 : 3}>
           <Grid size={{ xs: 6, md: 12 }}>
             <TextFieldElement
               size="small"
@@ -350,6 +261,15 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
               disabled={readonly}
             />
           </Grid>
+          {commentsEnabled && (readonly ? !!comment : comment !== undefined || !originalEdge) && (
+            <Grid size={12}>
+              {readonly ? (
+                <ReadonlyCommentField value={comment} />
+              ) : (
+                <TextFieldElement name="comment" label={t('comment')} size="small" {...compactCommentInput} />
+              )}
+            </Grid>
+          )}
           {hasSrcAndDstNode && (
             <Grid size={{ xs: 6, md: 12 }}>
               <TextFieldElement
@@ -536,9 +456,28 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
         </Grid>
       </TypeInfoContainer>
       <Divider />
+    </>
+  );
+
+  if (readonly) {
+    return (
+      <PropertyFormContainer data-readonly>
+        {typeInfo}
+        <ReadonlyProperties
+          properties={properties}
+          commentsEnabled={commentsEnabled}
+          keyKind={curMultiEdgeKeyMode === MultiEdgeKeyMode.Customize ? 'multiEdgeKey' : undefined}
+        />
+      </PropertyFormContainer>
+    );
+  }
+
+  return (
+    <PropertyFormContainer>
+      {typeInfo}
       <TypeInfoContainer>
         <Typography sx={{ mb: theme.spacing(2) }}>{t('properties', { ns: 'graphtype' })}</Typography>
-        {!readonly && decimalErrorProperty && (
+        {decimalErrorProperty && (
           <Typography role="status" variant="body2" color="error" sx={{ mb: 1, overflowWrap: 'anywhere' }}>
             {t('decimalParametersInvalid', { property: decimalErrorProperty.name, ns: 'graphtype' })}
           </Typography>
@@ -565,7 +504,6 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                     required
                     size="small"
                     fullWidth
-                    disabled={readonly}
                     label={t('propName', { ns: 'graphtype' })}
                     rules={{
                       required: true,
@@ -596,10 +534,8 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                       },
                       size: 'small',
                       fullWidth: true,
-                      disabled: readonly,
                     }}
                     autocompleteProps={{
-                      disabled: readonly,
                       size: 'small',
                       fullWidth: true,
                       disableClearable: true,
@@ -642,7 +578,6 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                         textFieldProps={{
                           size: 'small',
                           fullWidth: true,
-                          disabled: readonly,
                         }}
                         autocompleteProps={{
                           filterOptions: (options: string[], params: FilterOptionsState<string>) => {
@@ -654,7 +589,6 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                             }
                             return filtered;
                           },
-                          disabled: readonly,
                           size: 'small',
                           fullWidth: true,
                           disableClearable: true,
@@ -699,7 +633,6 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                           textFieldProps={{
                             size: 'small',
                             fullWidth: true,
-                            disabled: readonly,
                           }}
                           autocompleteProps={{
                             filterOptions: (options: string[], params: FilterOptionsState<string>) => {
@@ -711,7 +644,6 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                               }
                               return filtered;
                             },
-                            disabled: readonly,
                             size: 'small',
                             fullWidth: true,
                             disableClearable: true,
@@ -753,7 +685,6 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                           textFieldProps={{
                             size: 'small',
                             fullWidth: true,
-                            disabled: readonly,
                           }}
                           autocompleteProps={{
                             filterOptions: (options: string[], params: FilterOptionsState<string>) => {
@@ -765,7 +696,6 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                               }
                               return filtered;
                             },
-                            disabled: readonly,
                             size: 'small',
                             fullWidth: true,
                             disableClearable: true,
@@ -802,57 +732,39 @@ function EdgeTypeConfigForm(props: EdgeTypeConfigFormProps) {
                         required
                         size="small"
                         fullWidth
-                        disabled={readonly}
                       />
                     </PropertyBodyCell>
                   )}
-                  {!readonly && curMultiEdgeKeyMode !== MultiEdgeKeyMode.Customize && (
-                    <Box display="flex" alignItems="center">
-                      <MoreAction index={index} readonly={readonly} />
-                      <IconButton onClick={handleDelete(index)}>
-                        <CloseFilled />
-                      </IconButton>
-                    </Box>
-                  )}
+                  {curMultiEdgeKeyMode !== MultiEdgeKeyMode.Customize && propertyActions(index)}
                 </PropertyBodyCell>
               </Grid>
               {curMultiEdgeKeyMode === MultiEdgeKeyMode.Customize && (
                 <Grid size={{ xs: 2 }}>
-                  <PropertyBodyCell display="flex" justifyContent={readonly ? 'center' : 'space-between'}>
+                  <PropertyBodyCell display="flex" justifyContent="space-between">
                     <PropertyCheckbox
-                      disabled={readonly}
                       name={`properties.${index}.multiEdgeKey`}
                       label={t('multiEdgeKey', { ns: 'graphtype' })}
                     />
-                    <Box display="flex" alignItems="center">
-                      <MoreAction index={index} readonly={readonly} />
-                      {!readonly && (
-                        <IconButton onClick={handleDelete(index)}>
-                          <CloseFilled />
-                        </IconButton>
-                      )}
-                    </Box>
+                    {propertyActions(index)}
                   </PropertyBodyCell>
                 </Grid>
               )}
             </Grid>
           ))}
-          {!readonly && (
-            <Box width="100%" justifyContent="center" display="flex">
-              <Button
-                onClick={handleAddProperty}
-                variant="text"
-                startIcon={<AddFilled fontSize="medium" />}
-                sx={{
-                  '&.MuiButton-root': {
-                    textDecoration: 'none',
-                  },
-                }}
-              >
-                {t('addProperty', { ns: 'graphtype' })}
-              </Button>
-            </Box>
-          )}
+          <Box width="100%" justifyContent="center" display="flex">
+            <Button
+              onClick={handleAddProperty}
+              variant="text"
+              startIcon={<AddFilled fontSize="medium" />}
+              sx={{
+                '&.MuiButton-root': {
+                  textDecoration: 'none',
+                },
+              }}
+            >
+              {t('addProperty', { ns: 'graphtype' })}
+            </Button>
+          </Box>
         </List>
       </TypeInfoContainer>
     </PropertyFormContainer>

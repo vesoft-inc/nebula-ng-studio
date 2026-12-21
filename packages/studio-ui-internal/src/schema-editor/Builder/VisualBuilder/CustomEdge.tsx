@@ -358,20 +358,24 @@ function CustomEdge({ id, source, target, data, selected }: EdgeProps) {
 
   return (
     <>
-      <BaseEdge
-        id={id}
-        path={edgePath}
-        style={{
-          stroke: strokeColor,
-          strokeWidth: shouldHighlight ? 2 : 1.6,
-          opacity: shouldHighlight ? 1 : 0.8,
-          zIndex: shouldElevate ? 999 : 0,
-        }}
-        markerEnd={markers.markerEnd}
-        markerStart={markers.markerStart}
-      />
+      <g>
+        {edgeTypeItem.comment && <title>{edgeTypeItem.comment}</title>}
+        <BaseEdge
+          id={id}
+          path={edgePath}
+          style={{
+            stroke: strokeColor,
+            strokeWidth: shouldHighlight ? 2 : 1.6,
+            opacity: shouldHighlight ? 1 : 0.8,
+            zIndex: shouldElevate ? 999 : 0,
+          }}
+          markerEnd={markers.markerEnd}
+          markerStart={markers.markerStart}
+        />
+      </g>
       <EdgeLabelRenderer>
         <div
+          title={edgeTypeItem.comment || undefined}
           style={{
             position: 'absolute',
             transform: `translate(-50%, -50%) translate(${labelPos.x}px, ${labelPos.y}px)`,

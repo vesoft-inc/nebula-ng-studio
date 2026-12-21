@@ -1,6 +1,7 @@
 import type { GraphEntityType, PropertyDataType } from './constants.js';
 
 export interface RawGraphTypeDescription {
+  comment?: string;
   labels: string[];
   properties: string[];
   entity_type: GraphEntityType;
@@ -15,6 +16,7 @@ export interface DescTypeItemResult {
 }
 
 export interface DescNodeTypeResult extends DescTypeItemResult {
+  comment?: string;
   property_name: string;
   data_type: PropertyDataType;
   primary_key: 'Y' | '';
@@ -25,6 +27,7 @@ export interface DescNodeTypeResult extends DescTypeItemResult {
 }
 
 export interface DescEdgeTypeResult extends DescTypeItemResult {
+  comment?: string;
   property_name: string;
   data_type: PropertyDataType;
   multi_edge_key: 'Y' | '';
@@ -51,6 +54,7 @@ export interface NebulaSchema extends ISchemaItem {
 }
 
 export interface GraphType {
+  comment?: string;
   schema: string;
   graph_type: string;
   owner: string;
@@ -58,6 +62,7 @@ export interface GraphType {
 }
 
 export interface GraphItem {
+  comment?: string;
   graph: string;
   graph_type: string;
   owner: string;
@@ -66,6 +71,7 @@ export interface GraphItem {
 }
 
 export interface GraphTypeElement {
+  comment?: string;
   entity_type: GraphEntityType;
   type_name: string;
   graph_type_name: string;

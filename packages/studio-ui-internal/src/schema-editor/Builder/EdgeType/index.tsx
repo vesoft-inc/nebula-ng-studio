@@ -12,6 +12,7 @@ import { IEdgeTypeItem, IProperty } from '../../../schema/types';
 import { useCallback, useMemo, useState } from 'react';
 import { getLabelColor } from '../../../shared/utilities';
 import EdgeTypeConfigModal from './EdgeTypeConfigModal';
+import { CommentSummary } from '../../../schema/CommentPopover';
 
 interface EdgeTypeTableProps {
   readonly?: boolean;
@@ -19,7 +20,9 @@ interface EdgeTypeTableProps {
 
 function EdgeTypeTable(props: EdgeTypeTableProps) {
   const { readonly } = props;
-  const { schemaStore } = useGraphTypeStore();
+  const { schemaStore, catalog } = useGraphTypeStore();
+  const commentsEnabled = catalog?.commentSupport === 'supported';
+  void schemaStore?.canvasRevision;
   const { t } = useTranslation(['graphtype']);
   const [modalOpen, setModalOpen] = useState(false);
   const [editEdgeType, setEditEdgeType] = useState<IEdgeTypeItem | undefined>();
@@ -99,6 +102,13 @@ function EdgeTypeTable(props: EdgeTypeTableProps) {
         Cell: ({ row }) => multiKeyModeOptions.find((item) => item.value === row.original.multiEdgeKeyMode)?.label,
       },
     ];
+    if (commentsEnabled) {
+      columns.push({
+        accessorKey: 'comment',
+        header: t('comment'),
+        Cell: ({ row }) => <CommentSummary value={row.original.comment} />,
+      });
+    }
     if (!readonly) {
       columns.push({
         header: t('operation', { ns: 'graphtype' }),
@@ -143,8 +153,17 @@ function EdgeTypeTable(props: EdgeTypeTableProps) {
           accessorKey: 'defautValue',
           header: t('defaultValue', { ns: 'graphtype' }),
         },
+        ...(commentsEnabled
+          ? [
+              {
+                accessorKey: 'comment',
+                header: t('comment'),
+                Cell: ({ row }) => <CommentSummary value={row.original.comment} />,
+              } as MRT_ColumnDef<IProperty>,
+            ]
+          : []),
       ] as MRT_ColumnDef<IProperty>[],
-    []
+    [t, commentsEnabled]
   );
 
   const handleCreateEdgeType = () => {

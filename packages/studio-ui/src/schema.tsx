@@ -151,10 +151,12 @@ const ScopedCreateGraphDialog = observer(function ScopedCreateGraphDialog(props:
   if (!controller || !binding.ready) return null;
   return (
     <InternalCreateGraphDialog
+      key={binding.scope.schemaPath}
       open
+      catalog={controller}
       graphTypes={controller.currentSchema.graphTypes}
       onCancel={binding.guard(props.onCancel)}
-      onCreate={(values) => controller.createGraph(values.graphName, values.graphType)}
+      onCreate={(values) => controller.createGraph(values.graphName, values.graphType, values.comment)}
       onOk={binding.guard(() => {
         void controller.updateGraphsBySchema().catch(() => {});
         props.onCreated?.();

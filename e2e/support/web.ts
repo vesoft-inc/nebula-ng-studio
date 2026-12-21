@@ -3,6 +3,7 @@ import { ok, failure, table, intercept, type Reply } from './http';
 
 export class StudioApi {
   user: string | null = 'alice';
+  coreVersion = '5.3.0, Build Time: test';
   loginAs = 'alice';
   schema = '/initial';
   schemaPaths = ['/initial', '/other'];
@@ -41,7 +42,7 @@ export class StudioApi {
               address: 'graphd:9669',
               curSchemaPath: this.schema,
               roles: ['ADMIN'],
-              coreVersion: '5.4',
+              coreVersion: this.coreVersion,
               version: 'dev',
             })
           : failure('Session expired', 40104001, 401);
@@ -63,7 +64,7 @@ export class StudioApi {
         if (gql.startsWith('call show_graphs()'))
           return table(
             this.graphs.map((graph) => ({
-              graph,
+              ...(gql.endsWith('return *') ? { name: graph } : { graph }),
               graph_type: 'People',
               schema: this.schema,
               owner: 'alice',

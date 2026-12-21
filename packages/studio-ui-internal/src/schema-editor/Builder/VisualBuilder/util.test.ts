@@ -3,10 +3,219 @@ import { cloneDeep } from 'lodash';
 import { IEdgeTypeItem, INodeTypeItem, IProperty } from '../../../schema/types';
 import { MultiEdgeKeyMode, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
 import { getEdgeTypeFormValues, getNodeTypeFormValues, getPropertyModel } from '../formValues';
-import { generateAlterGraphTypeGQL, generateCreateGraphTypeGQL, parsePropertyDataType } from './util';
+import {
+  generateAlterGraphTypeGQL,
+  generateAlterGraphTypeSteps,
+  generateCreateGraphTypeGQL,
+  parsePropertyDataType,
+  PropertyNameConflictError,
+  UnloadedPropertyCommentError,
+} from './util';
+import { readGraphTypeComments } from '@vesoft-inc/studio-core/graph';
 
 const createGraphType = (nodeTypeList: INodeTypeItem[], edgeTypeList: IEdgeTypeItem[] = []) =>
   generateCreateGraphTypeGQL({ graphTypeName: 'people', nodeTypeList, edgeTypeList });
+
+describe('schema comment DDL', () => {
+  const schema = () => {
+    const node = new INodeTypeItem({
+      name: 'Person',
+      comment: 'Node type',
+      properties: [
+        new IProperty({
+          name: 'id',
+          type: PropertyDataType.INT64,
+          isPrimaryKey: true,
+          nullable: false,
+          comment: 'Primary key',
+        }),
+      ],
+    });
+    const edge = new IEdgeTypeItem({
+      name: 'Knows',
+      srcNode: node,
+      dstNode: node,
+      comment: 'Edge type',
+      properties: [
+        new IProperty({
+          name: 'since',
+          type: PropertyDataType.DECIMAL,
+          decimalPrecision: 12,
+          decimalScale: 2,
+          comment: 'Edge key',
+          multiEdgeKey: true,
+          nullable: false,
+          default: '1.00',
+        }),
+      ],
+      multiEdgeKeyMode: MultiEdgeKeyMode.Customize,
+    });
+    return { graphTypeName: 'People', comment: 'Graph type', nodeTypeList: [node], edgeTypeList: [edge] };
+  };
+
+  it('writes all four comment positions on CREATE and omits them on legacy connections', () => {
+    const input = schema();
+    input.comment = '   图模型 “People” "friends"\\Reports\n第二行';
+    const result = readGraphTypeComments(generateCreateGraphTypeGQL(input));
+    expect(result.comment).toBe(input.comment);
+    expect(result.nodes.get('Person')?.comment).toBe('Node type');
+    expect(result.nodes.get('Person')?.properties.get('id')?.comment).toBe('Primary key');
+    expect(result.edges.get('Knows')?.comment).toBe('Edge type');
+    expect(result.edges.get('Knows')?.properties.get('since')?.comment).toBe('Edge key');
+    expect(generateCreateGraphTypeGQL(input, false)).not.toContain('COMMENT');
+  });
+
+  it('keeps the exact default and type for comment-only key edits and clears annotations', () => {
+    const original = schema();
+    const current = cloneDeep(original);
+    original.edgeTypeList[0].properties[0].default = current.edgeTypeList[0].properties[0].default = '1';
+    const since = original.edgeTypeList[0].properties[0];
+    const propertyDefinitions = new Map([[since.id, { definition: 'DECIMAL(12, 2) NOT NULL DEFAULT 1.00' }]]);
+    current.nodeTypeList[0].properties[0].comment = 'Identifier';
+    current.edgeTypeList[0].properties[0].comment = '';
+    current.nodeTypeList[0].comment = '';
+    current.edgeTypeList[0].comment = 'Relationship';
+    current.comment = '';
+    const [structure, graphType] = generateAlterGraphTypeSteps({ ...original, propertyDefinitions }, current);
+    expect(structure.gql).toContain(
+      'ALTER NODE `Person` MODIFY PROPERTIES {`id` INT64 NOT NULL COMMENT "Identifier"} COMMENT ""'
+    );
+    expect(structure.gql).toContain(
+      'ALTER EDGE `Knows` MODIFY PROPERTIES {`since` DECIMAL(12, 2) NOT NULL DEFAULT 1.00 COMMENT ""} COMMENT "Relationship"'
+    );
+    expect(graphType.gql).toBe('ALTER GRAPH TYPE `People` COMMENT ""');
+  });
+
+  it('preserves an existing property comment when changing its definition', () => {
+    const original = schema();
+    const current = cloneDeep(original);
+    current.edgeTypeList[0].properties[0].default = '2.00';
+    expect(generateAlterGraphTypeGQL(original, current)).toContain(
+      'MODIFY PROPERTIES {`since` DECIMAL(12, 2) NOT NULL DEFAULT 2.00 COMMENT "Edge key"}'
+    );
+    original.edgeTypeList[0].properties[0].comment = undefined;
+    expect(() => generateAlterGraphTypeSteps(original, current, { requirePropertyComments: true })).toThrow(
+      UnloadedPropertyCommentError
+    );
+  });
+
+  it.each(['nodeTypeList', 'edgeTypeList'] as const)(
+    'adds a replacement property only after its old name is free in %s',
+    (collection) => {
+      const original = schema();
+      original[collection][0].properties.push(new IProperty({ name: 'category', comment: 'old' }));
+      const current = cloneDeep(original);
+      const properties = current[collection][0].properties;
+      properties[1].name = 'kind';
+      properties[1].comment = 'moved';
+      const replacement = new IProperty({ name: 'category', comment: 'replacement' });
+      properties.push(replacement);
+      const steps = generateAlterGraphTypeSteps(original, current);
+      expect(steps.map(({ gql }) => gql)).toEqual([
+        expect.stringContaining('MODIFY PROPERTIES {`category` STRING COMMENT "moved"}'),
+        expect.stringContaining('RENAME PROPERTIES {`category` TO `kind`}'),
+        expect.stringContaining('ADD PROPERTIES {`category` STRING COMMENT "replacement"}'),
+      ]);
+      expect(steps.map(({ saved }) => saved[collection][0].properties.slice(1).map((p) => p.name))).toEqual([
+        ['category'],
+        ['kind'],
+        ['kind', 'category'],
+      ]);
+      for (const [index, { saved }] of steps.entries()) {
+        expect(generateAlterGraphTypeSteps(saved, current).map((step) => step.gql)).toEqual(
+          steps.slice(index + 1).map((step) => step.gql)
+        );
+      }
+    }
+  );
+
+  it('carries confirmed empty comments through another checkpoint when the draft omits them', () => {
+    const original = schema();
+    const current = cloneDeep(original);
+    current.graphTypeName = 'Friends';
+    const notes = new IProperty({ name: 'notes' });
+    current.edgeTypeList[0].properties.push(notes);
+    const [added] = generateAlterGraphTypeSteps(original, current);
+    current.nodeTypeList[0].comment = 'another edit';
+    const [updated] = generateAlterGraphTypeSteps(added.saved, current);
+    expect(updated.saved.edgeTypeList[0].properties[1].comment).toBe('');
+    notes.nullable = false;
+    const [modified] = generateAlterGraphTypeSteps(updated.saved, current, { requirePropertyComments: true });
+    expect(modified.gql).toContain('MODIFY PROPERTIES {`notes` STRING NOT NULL}');
+  });
+
+  it('rejects deleting and re-creating a property with the same name instead of dropping its data', () => {
+    const original = schema();
+    original.nodeTypeList[0].properties.push(new IProperty({ name: 'category', comment: 'old' }));
+    const current = cloneDeep(original);
+    current.nodeTypeList[0].properties[1] = new IProperty({ name: 'category', comment: 'replacement' });
+    expect(() => generateAlterGraphTypeSteps(original, current)).toThrow(PropertyNameConflictError);
+  });
+
+  it.each(['nodeTypeList', 'edgeTypeList'] as const)(
+    'encodes unchanged default text for the new property type in %s',
+    (collection) => {
+      const original = schema();
+      original[collection][0].properties.push(
+        new IProperty({ name: 'score', type: PropertyDataType.INT64, default: '42', comment: 'Score' })
+      );
+      const draft = cloneDeep(original);
+      draft.graphTypeName = 'Friends';
+      const score = draft[collection][0].properties[1];
+      score.type = PropertyDataType.STRING;
+      const [modified] = generateAlterGraphTypeSteps(original, draft);
+      expect(modified.gql).toContain('MODIFY PROPERTIES {`score` STRING DEFAULT \'42\' COMMENT "Score"}');
+
+      // The type change succeeded, but the graph type rename failed. The form still contains 42.
+      score.type = PropertyDataType.INT64;
+      const [retry] = generateAlterGraphTypeSteps(modified.saved, draft);
+      expect(retry.gql).toContain('MODIFY PROPERTIES {`score` INT64 DEFAULT 42 COMMENT "Score"}');
+    }
+  );
+
+  it.each(['welcome', "O'Neil", 'line\nnext', 'a\\b'])(
+    'keeps a saved STRING default %j quoted when editing again after a failed rename',
+    (value) => {
+      const original = schema();
+      original.nodeTypeList[0].properties.push(new IProperty({ name: 'category', comment: 'old' }));
+      const current = cloneDeep(original);
+      current.graphTypeName = 'Friends';
+      const property = current.nodeTypeList[0].properties[1];
+      property.default = value;
+      const [first, rename] = generateAlterGraphTypeSteps(original, current);
+      expect(first.gql).toContain("STRING DEFAULT '");
+      expect(rename.gql).toContain('RENAME GRAPH TYPE');
+      property.comment = 'new';
+      const [retry] = generateAlterGraphTypeSteps(first.saved, current);
+      expect(retry.gql).toBe(first.gql.replace('COMMENT "old"', 'COMMENT "new"'));
+      property.nullable = false;
+      expect(generateAlterGraphTypeSteps(first.saved, current)[0].gql).toBe(
+        retry.gql.replace('STRING DEFAULT', 'STRING NOT NULL DEFAULT')
+      );
+    }
+  );
+
+  it('modifies comments before conflicting renames and regenerates only the remaining statements', () => {
+    const original = schema();
+    const current = cloneDeep(original);
+    current.graphTypeName = 'Friends';
+    current.comment = 'New model';
+    current.nodeTypeList[0].name = 'User';
+    current.nodeTypeList[0].properties[0].name = 'user_id';
+    current.nodeTypeList[0].properties[0].comment = 'New description';
+    const steps = generateAlterGraphTypeSteps(original, current);
+    expect(steps.map(({ gql }) => gql)).toEqual([
+      'ALTER GRAPH TYPE `People` {\n  ALTER NODE `Person` MODIFY PROPERTIES {`id` INT64 NOT NULL COMMENT "New description"}\n}',
+      'ALTER GRAPH TYPE `People` {\n  ALTER NODE `Person` RENAME PROPERTIES {`id` TO `user_id`}\n}',
+      'ALTER GRAPH TYPE `People` {\n  RENAME NODE `Person` TO `User`\n}',
+      'ALTER GRAPH TYPE `People` COMMENT "New model"',
+      'RENAME GRAPH TYPE `People` TO `Friends`\n',
+    ]);
+    const retry = generateAlterGraphTypeSteps(steps[0].saved, current);
+    expect(retry.map(({ gql }) => gql)).toEqual(steps.slice(1).map(({ gql }) => gql));
+    expect(generateAlterGraphTypeSteps(steps[steps.length - 1].saved, current)).toEqual([]);
+  });
+});
 
 describe('graph type DDL generation', () => {
   it('omits the primary key clause when no property is selected as a key', () => {

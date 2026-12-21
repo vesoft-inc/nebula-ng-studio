@@ -22,8 +22,16 @@ import { SchemaItemType, VisualEditorType } from '../shared/constants';
 
 export const idSymbol = Symbol('id');
 export const styleSymbol = Symbol('style');
+
+/** SQL fragments retained separately from editable property values across partial saves. */
+export interface SavedPropertyDefinition {
+  definition: string;
+  defaultExpression?: string;
+}
+
 export class IProperty {
   name: string;
+  comment?: string;
   type: PropertyDataType;
   isPrimaryKey?: boolean = false;
   multiEdgeKey?: boolean = false;
@@ -39,6 +47,7 @@ export class IProperty {
 
   constructor(params?: Partial<IProperty>) {
     this.name = params?.name || '';
+    this.comment = params?.comment;
     this.type = params?.type || PropertyDataType.STRING;
     this.isPrimaryKey = params?.isPrimaryKey;
     this.multiEdgeKey = params?.multiEdgeKey;
@@ -61,13 +70,17 @@ export class IProperty {
 export class INodeTypeItem {
   private [idSymbol]: string;
   name: string;
+  comment?: string;
   properties: IProperty[] = [];
   labels: string[] = [];
   style?: VisualInfo;
 
-  constructor(params?: Partial<Pick<INodeTypeItem, 'name' | 'properties' | 'labels' | 'style'>> & { id?: string }) {
+  constructor(
+    params?: Partial<Pick<INodeTypeItem, 'name' | 'comment' | 'properties' | 'labels' | 'style'>> & { id?: string }
+  ) {
     this[idSymbol] = params?.id || createUuid();
     this.name = params?.name || '';
+    this.comment = params?.comment;
     this.properties = (params?.properties || []).map((property) => {
       const newProperty = new IProperty(property);
       return newProperty;
@@ -80,8 +93,9 @@ export class INodeTypeItem {
     return this[idSymbol];
   }
 
-  updateValues(values: Partial<Pick<INodeTypeItem, 'name' | 'properties' | 'labels' | 'style'>>) {
+  updateValues(values: Partial<Pick<INodeTypeItem, 'name' | 'comment' | 'properties' | 'labels' | 'style'>>) {
     if (!values) return;
+    if (values.comment !== undefined) this.comment = values.comment;
     if (values.name !== undefined) {
       this.name = values.name;
     }
@@ -103,10 +117,8 @@ export class INodeTypeItem {
   clone = ({ style }: { style?: INodeTypeItem['style'] } = {}) => {
     const node = new INodeTypeItem();
     node.name = `${this.name}_copy`;
-    node.properties = this.properties.map((property) => {
-      const newProperty = new IProperty(property);
-      return newProperty;
-    });
+    node.comment = this.comment;
+    node.properties = this.properties.map((property) => new IProperty({ ...property }));
     node.labels = this.labels.slice();
     node.style = {
       ...this.style,
@@ -121,6 +133,7 @@ export class INodeTypeItem {
 export class IEdgeTypeItem {
   private [idSymbol]: string;
   name: string;
+  comment?: string;
   properties: IProperty[] = [];
   labels: string[] = [];
   srcNode: INodeTypeItem;
@@ -133,12 +146,22 @@ export class IEdgeTypeItem {
     params?: Partial<
       Pick<
         IEdgeTypeItem,
-        'name' | 'properties' | 'labels' | 'srcNode' | 'dstNode' | 'direction' | 'style' | 'multiEdgeKeyMode' | 'id'
+        | 'name'
+        | 'comment'
+        | 'properties'
+        | 'labels'
+        | 'srcNode'
+        | 'dstNode'
+        | 'direction'
+        | 'style'
+        | 'multiEdgeKeyMode'
+        | 'id'
       >
     >
   ) {
     this[idSymbol] = params?.id || createUuid();
     this.name = params?.name ?? '';
+    this.comment = params?.comment;
     this.srcNode = params?.srcNode || new INodeTypeItem();
     this.dstNode = params?.dstNode || new INodeTypeItem();
     this.properties = params?.properties || [];
@@ -166,10 +189,19 @@ export class IEdgeTypeItem {
     values: Partial<
       Pick<
         IEdgeTypeItem,
-        'name' | 'properties' | 'labels' | 'srcNode' | 'dstNode' | 'direction' | 'style' | 'multiEdgeKeyMode'
+        | 'name'
+        | 'comment'
+        | 'properties'
+        | 'labels'
+        | 'srcNode'
+        | 'dstNode'
+        | 'direction'
+        | 'style'
+        | 'multiEdgeKeyMode'
       >
     >
   ) => {
+    if (values.comment !== undefined) this.comment = values.comment;
     if (values.name !== undefined) {
       this.name = values.name;
     }
@@ -199,10 +231,8 @@ export class IEdgeTypeItem {
   clone = () => {
     const edge = new IEdgeTypeItem();
     edge.name = `${this.name}_copy`;
-    edge.properties = this.properties.map((property) => {
-      const newProperty = new IProperty(property);
-      return newProperty;
-    });
+    edge.comment = this.comment;
+    edge.properties = this.properties.map((property) => new IProperty({ ...property }));
     edge.labels = this.labels.slice();
     edge.direction = this.direction;
     edge.multiEdgeKeyMode = this.multiEdgeKeyMode;

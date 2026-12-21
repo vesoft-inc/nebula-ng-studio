@@ -3,7 +3,16 @@ import { randomUUID } from 'node:crypto';
 import type { SnapshotPayload } from '../../packages/studio-ui-internal/src/contracts/snapshot';
 import { signIn, runQuery, disconnect } from '../support/browser';
 import { graphCanvas, selected } from '../support/explorer';
-import { addCanvasNode, connectNodes, schemaCanvas, schemaNode } from '../support/schema';
+import {
+  addCanvasNode,
+  connectNodes,
+  expectTitleComment,
+  openTypeOnCanvas,
+  schemaCanvas,
+  schemaNode,
+  setPropertyComment,
+} from '../support/schema';
+import { escapeStringLiteral, readGraphComment, readGraphTypeComments } from '../../packages/studio-core/src/graph';
 
 const env = process.env;
 const web = env.STUDIO_INTEGRATION_BASE_URL;
@@ -71,6 +80,12 @@ test.describe('Studio Server and Graphd', () => {
     await expect(page).toHaveURL(target);
     await runQuery(page, 'SHOW VERSION');
     await expect(page.getByRole('cell', { name: /\d+\.\d+/ }).first()).toBeVisible();
+    // Studio Server already supplied Graphd's version in the login session.
+    let schemaVersionProbes = 0;
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api-studio/gql/exec' && request.postDataJSON()?.gql === 'SHOW VERSION')
+        schemaVersionProbes++;
+    });
     await page.getByRole('tab', { name: 'Schema', exact: true }).click();
     await expect(page).toHaveURL(studioUrl(graphTypesPath));
     await expect(
@@ -78,6 +93,7 @@ test.describe('Studio Server and Graphd', () => {
         .getByRole('heading', { name: /^Graph Type List \(\d+\)$/ })
         .or(page.getByRole('button', { name: 'Create', exact: true }))
     ).toBeVisible();
+    expect(schemaVersionProbes).toBe(0);
     await disconnect(page, username!);
     await expect(page.locator('input[name=password]')).toBeVisible();
   });
@@ -99,6 +115,145 @@ test.describe('Studio Server and Graphd', () => {
       await expect(page.getByText(name, { exact: true }).last()).toBeVisible();
     } finally {
       await execGql(page, 'DROP GRAPH IF EXISTS `' + name + '`');
+    }
+  });
+
+  test('round-trips comments through Graphd on a graph and its model', async ({ page }) => {
+    test.skip(!writeSchema, 'Requires a dedicated writable test schema');
+    test.setTimeout(90000);
+    page.setDefaultTimeout(10000);
+    await selectWriteSchema(page, writeSchema!);
+    const { tables: versions } = await execGql<{ version: string }>(page, 'SHOW VERSION');
+    const [major, minor] = versions[0].version.split('.').map(Number);
+    test.skip(major < 5 || (major === 5 && minor < 4), 'Graphd comments require 5.4.0 or newer');
+    const name = uniqueName();
+    const graph = `\`${name}\``;
+    const type = `\`${name}_type\``;
+    const note = '  测试 "Studio"\\Graph\n第二行';
+    const rowFor = async (entity: 'NODE' | 'EDGE', typeName: string, property: string) => {
+      const { tables } = await execGql<{ property_name: string; comment?: string }>(
+        page,
+        `DESCRIBE ${entity} TYPE ${typeName} OF ${type}`
+      );
+      return tables.find((row) => row.property_name === property);
+    };
+    try {
+      await execGql(
+        page,
+        `CREATE GRAPH TYPE ${type} AS {
+        NODE Person ({id INT64 NOT NULL PRIMARY KEY COMMENT "id", score INT64 COMMENT "score",
+          explicit_score INT64 DEFAULT NULL COMMENT "explicit score"}) COMMENT "member",
+        NODE Company ({id INT64 NOT NULL PRIMARY KEY}),
+        EDGE WorksAt (Person)-[{since INT64 NOT NULL MULTIEDGE KEY COMMENT "since"}]->(Company) COMMENT "network"
+      } COMMENT "model"`
+      );
+      await execGql(page, `CREATE GRAPH ${graph} :: ${type} COMMENT "${escapeStringLiteral(note)}"`);
+      await execGql(page, `USE ${graph} CREATE INDEX \`${name}_score\` ON NODE Person (score ASC, explicit_score ASC)`);
+      const id = await rowFor('NODE', 'Person', 'id');
+      const score = await rowFor('NODE', 'Person', 'score');
+      const explicitScore = await rowFor('NODE', 'Person', 'explicit_score');
+      const since = await rowFor('EDGE', 'WorksAt', 'since');
+      expect(id?.comment).toBe('id');
+      expect(score?.comment).toBe('score');
+      expect(since?.comment).toBe('since');
+
+      await page.goto(studioUrl(graphTypesPath + '/edit/' + name + '_type'));
+      await expectTitleComment(page, name + '_type', 'model');
+      await openTypeOnCanvas(page, 'node');
+      await page.getByRole('textbox', { name: 'Comment', exact: true }).fill('person');
+      await setPropertyComment(page, 'id', 'identifier');
+      await setPropertyComment(page, 'score', 'indexed score');
+      await setPropertyComment(page, 'explicit_score', 'explicit default retained');
+      await page.getByRole('button', { name: 'Node Type', exact: true }).click();
+      const personRow = page.getByRole('row').filter({ hasText: 'Person' });
+      await expect(personRow.getByText('person', { exact: true })).toBeVisible();
+      await personRow.getByRole('button', { name: 'Expand', exact: true }).click();
+      await expect(page.getByRole('cell', { name: 'indexed score', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Edge Type', exact: true }).click();
+      await expect(page.getByRole('cell', { name: 'network', exact: true })).toBeVisible();
+      await page
+        .getByRole('row')
+        .filter({ hasText: 'WorksAt' })
+        .getByRole('cell')
+        .last()
+        .getByRole('button')
+        .first()
+        .click();
+      const edgeDialog = page.getByRole('dialog', { name: 'Edit Edge Type' });
+      await edgeDialog.getByRole('textbox', { name: 'Comment', exact: true }).fill('');
+      await setPropertyComment(page, 'since', '');
+      await edgeDialog.getByRole('button', { name: 'Confirm', exact: true }).click();
+      await expect(edgeDialog).toBeHidden();
+      await expect(page.getByRole('row').filter({ hasText: 'WorksAt' }).getByRole('cell').nth(-2)).toBeEmpty();
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page.getByRole('button', { name: 'Commit Edit', exact: true }).click();
+      await expect(page).toHaveURL(studioUrl(graphTypesPath + '/view/' + name + '_type'), { timeout: 15000 });
+      expect(await rowFor('NODE', 'Person', 'id')).toEqual({ ...id, comment: 'identifier' });
+      expect(await rowFor('NODE', 'Person', 'score')).toEqual({ ...score, comment: 'indexed score' });
+      expect(await rowFor('NODE', 'Person', 'explicit_score')).toEqual({
+        ...explicitScore,
+        comment: 'explicit default retained',
+      });
+      expect(await rowFor('EDGE', 'WorksAt', 'since')).toEqual({ ...since, comment: '' });
+      const { tables: types } = await execGql<{ create_graph_type_statement: string }>(
+        page,
+        `SHOW CREATE GRAPH TYPE ${type}`
+      );
+      const annotations = readGraphTypeComments(types[0].create_graph_type_statement);
+      expect(annotations.comment).toBe('model');
+      expect(annotations.nodes.get('Person')?.comment).toBe('person');
+      expect(annotations.edges.get('WorksAt')?.comment).toBe('');
+
+      await openTypeOnCanvas(page, 'node');
+      await expect(page.getByRole('note', { name: 'Comment for id', exact: true })).toContainText('identifier');
+      await schemaCanvas(page)
+        .locator('.react-flow__pane')
+        .click({ position: { x: 105, y: 120 } });
+      await openTypeOnCanvas(page, 'edge');
+      await expect(page.getByRole('note', { name: 'Comment for since', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('checkbox', { name: 'Multi Edge Key: since' })).toBeChecked();
+
+      const editFromList = async (path: string, item: string, current: string, next: string) => {
+        await page.goto(studioUrl(path));
+        const card = page.locator('.MuiCard-root').filter({ has: page.getByText(item, { exact: true }) });
+        await expect(card.getByRole('note')).toHaveText(current);
+        await card.getByRole('button', { name: 'Manage', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Edit Comment', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Edit Comment', exact: true });
+        const input = dialog.getByRole('textbox', { name: 'Comment', exact: true });
+        await expect(input).toHaveValue(current);
+        await input.fill(next);
+        await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL(studioUrl(path));
+        if (next) await expect(card.getByRole('note')).toHaveText(next);
+        else await expect(card.getByRole('note')).toHaveCount(0);
+      };
+      await editFromList(graphTypesPath, name + '_type', 'model', note);
+      await page.goto(studioUrl(graphTypesPath + '/view/' + name + '_type'));
+      await expectTitleComment(page, name + '_type', note);
+      await editFromList(graphTypesPath, name + '_type', note, '');
+      const { tables: cleared } = await execGql<{ create_graph_type_statement: string }>(
+        page,
+        `SHOW CREATE GRAPH TYPE ${type}`
+      );
+      const after = readGraphTypeComments(cleared[0].create_graph_type_statement);
+      expect(after.comment).toBe('');
+      expect(after.nodes.get('Person')?.comment).toBe('person');
+      expect(after.nodes.get('Person')?.properties.get('id')?.comment).toBe('identifier');
+
+      const graphDDL = () => execGql<{ create_graph_statement: string }>(page, `SHOW CREATE GRAPH ${graph}`);
+      expect(readGraphComment((await graphDDL()).tables[0].create_graph_statement)).toBe(note);
+      await page.goto(studioUrl('/schema-manager/graphs/' + name));
+      await expectTitleComment(page, name, note);
+      await editFromList('/schema-manager/graphs', name, note, '');
+      expect(readGraphComment((await graphDDL()).tables[0].create_graph_statement)).toBe('');
+    } finally {
+      try {
+        await execGql(page, `DROP GRAPH IF EXISTS ${graph}`);
+      } finally {
+        await execGql(page, `DROP GRAPH TYPE IF EXISTS ${type}`);
+      }
     }
   });
 

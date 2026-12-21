@@ -4,6 +4,7 @@ import type { SchemaEditorServices } from './services';
 import { GraphTypeBuildMode, SketchListItem } from '../schema/types';
 import { GQLResult } from '@vesoft-inc/studio-core/contracts';
 import { CanvasStore } from './Builder/VisualBuilder/store';
+import SchemaController from '../schema/SchemaController';
 
 export interface IGraphTypeItem {
   name: string;
@@ -20,11 +21,20 @@ class GraphTypeStore {
 
   private generation = 0;
 
-  constructor(public readonly services: SchemaEditorServices) {
+  readonly catalog: SchemaController;
+  private readonly ownsCatalog: boolean;
+
+  constructor(
+    public readonly services: SchemaEditorServices,
+    catalog?: SchemaController
+  ) {
+    this.catalog = catalog ?? new SchemaController({ execute: services.execute });
+    this.ownsCatalog = !catalog;
     this.sketchListItem = { items: [], total: 0, page: 1, pageSize: 10 };
     makeAutoObservable(this, {
       setLoading: action,
       services: false,
+      catalog: false,
       schemaStore: observable.ref,
       canvasStore: observable.ref,
     });
@@ -55,7 +65,7 @@ class GraphTypeStore {
 
   initSchemaStore = () => {
     if (this.schemaStore) return;
-    const editor = new SchemaStore(this.services);
+    const editor = new SchemaStore(this.services, this.catalog);
     const canvas = new CanvasStore();
     editor.attachCanvas(canvas);
     canvas.setReadonly(this.mode === GraphTypeBuildMode.Readonly);
@@ -73,6 +83,7 @@ class GraphTypeStore {
   destroy = () => {
     this.generation += 1;
     this.destroySchemaStore();
+    if (this.ownsCatalog) this.catalog.reset();
     this.graphTypeList.clear();
     this.sketchListItem = { items: [], total: 0, page: 1, pageSize: 10 };
   };

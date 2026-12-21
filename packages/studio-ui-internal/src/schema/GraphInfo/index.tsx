@@ -1,5 +1,6 @@
-import { Box, ButtonGroup, Container } from '@mui/material';
-import { useState } from 'react';
+import { Alert, Box, Button, ButtonGroup, Container } from '@mui/material';
+import { useCallback, useEffect, useState } from 'react';
+import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 
 import BreadCrumbs from '../../shared/BreadCrumbs';
@@ -7,6 +8,9 @@ import GraphIndex from './GraphIndex';
 import StatsInfo from './StatsInfo';
 import GroupButton from '../../shared/SegmentButton/index';
 import TitleEllipsis from '../../shared/TitleEllipsis/index';
+import { useSchema } from '../context';
+import { useCatalogComment } from '../useCatalogComment';
+import { getQueryError } from '../../shared/query';
 
 enum GraphFunction {
   Index,
@@ -21,7 +25,20 @@ export interface GraphInfoProps {
 
 function GraphInfo({ graphName, onBack }: GraphInfoProps) {
   const { t } = useTranslation(['graph', 'common']);
-  const params = { graphName };
+  const catalog = useSchema();
+  const readComment = useCallback(
+    () => catalog.getGraphComment(graphName),
+    [catalog, graphName, catalog.currentSchema.path]
+  );
+  const {
+    value: comment,
+    failed,
+    error,
+    retry,
+  } = useCatalogComment(catalog.commentSupport === 'supported' ? readComment : undefined);
+  useEffect(() => {
+    void catalog.loadCommentSupport();
+  }, [catalog]);
   const [curTab, setCurTab] = useState<GraphFunction>(GraphFunction.Index);
   const FunctionTabs = [
     // {
@@ -46,10 +63,12 @@ function GraphInfo({ graphName, onBack }: GraphInfoProps) {
       {
         title: (
           <TitleEllipsis
-            title={params.graphName}
+            title={graphName}
+            description={comment}
             maxWidth={500}
             slotProps={{
               component: 'span',
+              display: 'block',
             }}
           />
         ),
@@ -60,7 +79,7 @@ function GraphInfo({ graphName, onBack }: GraphInfoProps) {
 
   return (
     <Container maxWidth="xl">
-      <Box display="flex" alignItems="center">
+      <Box display="flex" alignItems="center" gap={1} minHeight={32}>
         <BreadCrumbs
           onBack={() => {
             onBack?.();
@@ -68,6 +87,32 @@ function GraphInfo({ graphName, onBack }: GraphInfoProps) {
           items={getBreadCrumbItems()}
         />
       </Box>
+      {failed && (
+        <Alert
+          severity="error"
+          sx={{ mt: 2 }}
+          action={
+            <Button size="small" color="inherit" onClick={retry}>
+              {t('common:retry')}
+            </Button>
+          }
+        >
+          {getQueryError(error, t('commentLoadFailed', { ns: 'graphtype' }))}
+        </Alert>
+      )}
+      {catalog.commentSupport === 'unavailable' && (
+        <Alert
+          severity="warning"
+          sx={{ mt: 2 }}
+          action={
+            <Button size="small" color="inherit" onClick={catalog.loadCommentSupport}>
+              {t('common:retry')}
+            </Button>
+          }
+        >
+          {t('commentVersionUnavailable', { ns: 'graphtype' })}
+        </Alert>
+      )}
       <Box width="100%" height="100%" display="flex" justifyContent="center" mt={2}>
         <ButtonGroup>
           {FunctionTabs.map((tab) => (
@@ -85,4 +130,4 @@ function GraphInfo({ graphName, onBack }: GraphInfoProps) {
   );
 }
 
-export default GraphInfo;
+export default observer(GraphInfo);

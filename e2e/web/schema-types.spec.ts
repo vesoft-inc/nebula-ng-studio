@@ -119,7 +119,7 @@ for (const entity of ['node', 'edge'] as const) {
         'ALTER GRAPH TYPE `' + people.name + '` {\n  ' + additions + ' {' + columns + '}\n}'
       );
       expect(await response.json()).toMatchObject({ code: 0 });
-      await expect(page).toHaveURL(new RegExp(graphTypes + '/?$'));
+      await expect(page).toHaveURL(graphTypes + '/view/' + people.name);
 
       await page.goto(edit);
       await openTypeOnCanvas(page, entity);

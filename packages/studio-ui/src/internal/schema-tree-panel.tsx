@@ -253,20 +253,14 @@ const PanelContent = observer(function PanelContent({
       {graphDialogOpen && (
         <CreateGraphDialog
           open
+          catalog={controller}
           graphTypes={controller.currentSchema.graphTypes}
           onCancel={() => setGraphDialogOpen(false)}
           onCreate={async (values) => {
             const current = lease.current;
-            try {
-              const response = await controller.createGraph(values.graphName, values.graphType);
-              if (!isCurrent(current)) return { code: -1 };
-              assertSuccess(response);
-              return response;
-            } catch (failure) {
-              if (isCurrent(current) && !isAbortError(failure))
-                message.error(failure instanceof Error && failure.message ? failure.message : t('error'));
-              return { code: -1 };
-            }
+            const response = await controller.createGraph(values.graphName, values.graphType, values.comment);
+            if (!isCurrent(current)) throw new DOMException('Graph creation expired', 'AbortError');
+            return response;
           }}
           onOk={() => {
             setGraphDialogOpen(false);

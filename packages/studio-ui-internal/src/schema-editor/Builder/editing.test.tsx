@@ -12,16 +12,22 @@ import SchemaStore from '../SchemaEditorState';
 import NodeTypeConfigModal from './NodeType/NodeTypeConfigModal';
 import EdgeTypeConfigModal from './EdgeType/EdgeTypeConfigModal';
 import VisualBuilder from './VisualBuilder/index';
-import { generateAlterGraphTypeGQL, generateCreateGraphTypeGQL } from './VisualBuilder/util';
+import {
+  generateAlterGraphTypeGQL,
+  generateAlterGraphTypeSteps,
+  generateCreateGraphTypeGQL,
+} from './VisualBuilder/util';
 import { CanvasStore } from './VisualBuilder/store';
 import { VisualEditorType } from '../../shared/constants';
 
 const mocks = vi.hoisted(() => ({
   schema: undefined as unknown as SchemaStore,
   canvas: undefined as unknown as CanvasStore,
+  catalog: { commentSupport: 'unsupported' },
 }));
 vi.mock('../context', () => ({
   useGraphTypeStore: () => ({
+    catalog: mocks.catalog,
     services: mocks.schema.services,
     schemaStore: mocks.schema,
     canvasStore: mocks.canvas,
@@ -90,6 +96,7 @@ function Editor({ withCanvas = false, edge = false }: { withCanvas?: boolean; ed
 }
 
 beforeEach(() => {
+  mocks.catalog.commentSupport = 'unsupported';
   mocks.canvas = new CanvasStore();
   mocks.schema = new SchemaStore({ execute: vi.fn() });
   mocks.schema.attachCanvas(mocks.canvas);
@@ -112,6 +119,21 @@ const addProperty = async (user: ReturnType<typeof userEvent.setup>, name: strin
 };
 
 describe('existing node editing', () => {
+  it.each([
+    ['unsupported', 'stored'],
+    ['supported', undefined],
+  ] as const)('hides unavailable comments in property settings for %s metadata', async (support, comment) => {
+    mocks.catalog.commentSupport = support;
+    mocks.schema.nodeTypeList[0].properties[0].comment = comment;
+    const user = userEvent.setup();
+    render(<Editor />);
+    await user.click(screen.getByRole('button', { name: 'Edit node' }));
+    await user.click(screen.getByRole('button', { name: 'propertySettings' }));
+    const settings = within(screen.getByRole('dialog', { name: 'propertySettings' }));
+    expect(settings.getByRole('textbox', { name: 'defaultValue' })).toBeTruthy();
+    expect(settings.queryByRole('textbox', { name: 'comment' })).toBeNull();
+  });
+
   it.each([false, true])(
     'does not generate property changes for an untouched form with canvas=%s',
     async (withCanvas) => {
@@ -166,6 +188,37 @@ describe('existing node editing', () => {
     expect(ddl).toContain('RENAME PROPERTIES {`id` TO `person_id`}');
     expect(ddl).not.toContain('MODIFY PROPERTIES');
     expect(ddl).not.toContain('DROP PROPERTIES');
+  });
+
+  it('allows a new property to use the name released in the same node dialog', async () => {
+    const user = userEvent.setup();
+    render(<Editor />);
+    await user.click(screen.getByRole('button', { name: 'Edit node' }));
+    const dialog = screen.getByRole('dialog');
+    await addProperty(user, 'id', dialog);
+    const [key] = within(dialog).getAllByRole('textbox', { name: /propName/ });
+    await user.clear(key);
+    await user.type(key, 'person_id');
+    const fields = within(dialog);
+    const [keyType, newType] = fields.getAllByRole<HTMLInputElement>('combobox', { name: /propType/ });
+    expect(keyType.disabled).toBe(true);
+    expect(newType.disabled).toBe(false);
+    expect(fields.getByRole<HTMLButtonElement>('button', { name: 'delete: person_id' }).disabled).toBe(true);
+    expect(fields.getByRole<HTMLButtonElement>('button', { name: 'delete: id' }).disabled).toBe(false);
+    await user.click(fields.getAllByRole('button', { name: 'propertySettings' })[1]);
+    const settings = within(screen.getByRole('dialog', { name: 'propertySettings' }));
+    expect(settings.getByRole<HTMLInputElement>('checkbox', { name: 'nullable' }).disabled).toBe(false);
+    expect(settings.getByRole<HTMLInputElement>('textbox', { name: 'defaultValue' }).disabled).toBe(false);
+    await user.keyboard('{Escape}');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const node = mocks.schema.nodeTypeList[0];
+    expect(node.properties.map((p) => p.name)).toEqual(['person_id', 'id']);
+    const ddl = generateAlterGraphTypeGQL(
+      { graphTypeName: 'people', nodeTypeList: mocks.schema.originalNodeTypeList, edgeTypeList: [] },
+      { graphTypeName: 'people', nodeTypeList: [node], edgeTypeList: [] }
+    );
+    expect(ddl).toMatch(/RENAME PROPERTIES {`id` TO `person_id`}[\s\S]+ADD PROPERTIES {`id` STRING}/);
   });
 
   it('locks the existing key definition while leaving regular property additions editable', async () => {
@@ -244,6 +297,42 @@ describe('existing node editing', () => {
         .map((input) => (input as HTMLInputElement).value)
     ).toEqual(['id', 'email', 'phone']);
   });
+});
+
+describe('editing after a partial graph type save', () => {
+  it.each(['canvas', 'dialog'])(
+    'keeps the new property comment editable in the %s after ADD succeeds',
+    async (view) => {
+      mocks.catalog.commentSupport = 'supported';
+      const store = mocks.schema;
+      const node = store.nodeTypeList[0];
+      node.properties.push(new IProperty({ name: 'notes' }));
+      const user = userEvent.setup();
+      render(<Editor withCanvas={view === 'canvas'} />);
+      if (view === 'canvas') await user.click(screen.getByRole('button', { name: 'Open node' }));
+      const plan = () =>
+        generateAlterGraphTypeSteps(
+          { graphTypeName: 'people', nodeTypeList: store.originalNodeTypeList, edgeTypeList: [] },
+          { graphTypeName: 'renamed', nodeTypeList: [node], edgeTypeList: [] },
+          { requirePropertyComments: true }
+        );
+      const [add, rename] = plan();
+      expect(add.gql).toContain('ADD PROPERTIES');
+      expect(rename.gql).toContain('RENAME GRAPH TYPE');
+      act(() => store.acceptSavedGraphType(add.saved));
+      if (view === 'dialog') await user.click(screen.getByRole('button', { name: 'Edit node' }));
+      await user.click(screen.getAllByRole('button', { name: 'propertySettings' })[1]);
+      const settings = within(screen.getByRole('dialog', { name: 'propertySettings' }));
+      await user.type(settings.getByRole('textbox', { name: 'comment' }), 'after save');
+      await user.keyboard('{Escape}');
+      if (view === 'dialog') await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(node.properties[1].comment).toBe('after save'));
+      expect(plan().map(({ gql }) => gql)).toEqual([
+        expect.stringContaining('MODIFY PROPERTIES {`notes` STRING COMMENT "after save"}'),
+        rename.gql,
+      ]);
+    }
+  );
 });
 
 describe('existing edge editing', () => {
@@ -406,7 +495,8 @@ describe('DECIMAL form round trips', () => {
     }
   );
 
-  it('keeps disabled key values in submissions and applies MUI disabled styles', async () => {
+  it('keeps disabled key values in submissions while allowing edits to the comment', async () => {
+    mocks.catalog.commentSupport = 'supported';
     const original = new INodeTypeItem({
       name: 'Payment',
       properties: [
@@ -417,6 +507,7 @@ describe('DECIMAL form round trips', () => {
           decimalScale: 0,
           isPrimaryKey: true,
           nullable: false,
+          comment: 'key\ndescription',
         }),
       ],
     });
@@ -435,7 +526,14 @@ describe('DECIMAL form round trips', () => {
     const nullable = screen.getByRole('checkbox', { name: 'nullable', hidden: true }) as HTMLInputElement;
     expect(nullable.disabled).toBe(true);
     expect(nullable.closest('.MuiCheckbox-root')?.classList.contains('Mui-disabled')).toBe(true);
+    const settings = within(screen.getByRole('dialog', { name: 'propertySettings' }));
+    const comment = settings.getByRole('textbox', { name: 'comment' }) as HTMLTextAreaElement;
+    expect(comment.value).toBe('key\ndescription');
+    expect(comment.rows).toBe(1);
+    await user.clear(comment);
+    await user.type(comment, 'Payment ID');
     await user.keyboard('{Escape}');
+    expect(mocks.schema.nodeTypeList[0].properties[0].comment).toBe('key\ndescription');
     await addProperty(user, 'note', dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -445,6 +543,7 @@ describe('DECIMAL form round trips', () => {
       nullable: false,
       decimalPrecision: 12,
       decimalScale: 0,
+      comment: 'Payment ID',
     });
     expect(mocks.schema.nodeTypeList[0].properties.map((p) => p.name)).toEqual(['id', 'note']);
   });

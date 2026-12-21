@@ -65,6 +65,7 @@ function CustomNode({ data }: NodeProps) {
     <>
       <Box
         className="custom-node"
+        title={nodeTypeItem.comment || undefined}
         sx={{
           position: 'relative',
           boxSizing: 'border-box',

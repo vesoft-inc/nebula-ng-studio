@@ -58,6 +58,12 @@ Run `pnpm test:e2e:live` separately against English-language test deployments. M
 
 The [Web live workflows](../../e2e/live/deployments.spec.ts) wait for Console after signing in, then navigate to the target page. The Schema smoke test accepts both populated and empty GraphType lists. The canvas workflow opens the editor from the selected Schema, verifies the DDL preview, and checks saved Graphd metadata in separate Studio Server requests. The Explorer workflow queries a temporary graph through Console, saves a selection, and verifies its schema, nodes, directed edge, and selection from a fresh page. The tests use unique names and clean up the resources they create.
 
+Run the [comment browser scenarios](../../e2e/web/schema-comments.spec.ts) with `pnpm test:e2e --project=web e2e/web/schema-comments.spec.ts`. They cover editing and clearing graph and graph type comments from list dialogs, staying on the list after saving, title tooltips for visible and truncated names with or without comments, dialog sizing on desktop and narrow screens, two-line card previews with aligned titles and single-row metadata, immediate updates after saving and list queries without per-card requests. The canvas cases verify single-row comment editors, neutral **More settings** buttons without comment previews, aligned comment cells with full text in the details popover, complete property types and key state without extra DDL reads. The [Schema workflows](../../e2e/web/schema.spec.ts) verify that creating a graph from the sidebar preserves an unfinished model. The [canvas workflows](../../e2e/web/schema-canvas.spec.ts) check immediate layout restoration and sidebar selection after a rename.
+
+The Web fixture supplies Graphd's `coreVersion` through user info and rejects unexpected `SHOW VERSION` requests. Only the fallback scenario supplies an unreadable login version and expects one probe.
+
+In a configured test deployment, run `pnpm test:e2e:live -g 'round-trips comments'` to edit comments through Studio and read them back independently with `SHOW CREATE` and `DESCRIBE`. The scenario includes primary keys, multiedge keys, and indexed properties with implicit and explicit NULL defaults. It requires permission to create an index in the dedicated test Schema.
+
 ## Development and Server
 
 Web `pnpm dev` starts only the frontend and proxies `/api` to `127.0.0.1:7001`; run `pnpm dev:server` separately. `/api-studio/health` confirms only Server availability; Server establishes the Graphd connection. GUI `pnpm dev:gui` uses its own protocol and GUI_API_TARGET.
