@@ -9,7 +9,7 @@ import { GraphTypeBuildMode, IEdgeTypeItem, INodeTypeItem, IProperty } from '../
 import { PropertyDataType } from '@vesoft-inc/studio-core/contracts';
 import { StrictMode } from 'react';
 import { makeObservable, observable, runInAction } from 'mobx';
-import { generateCreateGraphTypeGQL, type generateAlterGraphTypeSteps } from './VisualBuilder/util';
+import { generateCreateGraphTypeGQL, type GraphTypeStep } from './VisualBuilder/util';
 import GraphTypeBuilder from './index';
 
 const mocks = vi.hoisted(() => ({
@@ -121,6 +121,11 @@ const preview = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: 'preview' }));
   await screen.findByTestId('preview');
 };
+const acceptSavedGraphType = (saved: GraphTypeStep['saved']) => {
+  mocks.schema.originalNodeTypeList = saved.nodeTypeList;
+  mocks.schema.originalEdgeTypeList = saved.edgeTypeList;
+  mocks.schema.originalComment = saved.comment;
+};
 
 afterEach(() => {
   cleanup();
@@ -197,6 +202,38 @@ describe('graph type validation and submission', () => {
     expect(mocks.execGql).toHaveBeenCalledWith(updated, { errTip: false });
   });
 
+  it('keeps comments loaded during preview when retrying a failed graph type rename', async () => {
+    mocks.catalog.commentSupport = 'supported';
+    const original = person();
+    const draft = new INodeTypeItem(original);
+    draft.properties[0].name = 'new_id';
+    mocks.schema.originalNodeTypeList = [original];
+    mocks.schema.nodeTypeList = [draft];
+    mocks.schema.acceptSavedGraphType.mockImplementation(acceptSavedGraphType);
+    mocks.execGql.mockResolvedValueOnce({ code: 0 }).mockResolvedValueOnce({ code: 1, message: 'Rename failed' });
+    const { user } = renderBuilder(GraphTypeBuildMode.Edit);
+    await user.type(screen.getByRole('textbox', { name: /graphTypeName/ }), '2');
+    await preview(user);
+
+    // A successful SHOW CREATE retry fills both models without changing either RENAME statement.
+    original.properties[0].comment = 'Identifier';
+    draft.properties[0].comment = 'Identifier';
+    const commit = screen.getByRole('button', { name: 'commitEdit' });
+    await user.click(commit);
+    expect((await screen.findByRole('alert')).textContent).toContain('partialGraphTypeSave');
+    expect(mocks.schema.originalNodeTypeList[0].properties[0].comment).toBe('Identifier');
+    const rename = 'RENAME GRAPH TYPE `people` TO `people2`';
+    expect(screen.getByTestId('preview').textContent).toBe(rename);
+
+    await user.click(commit);
+    await waitFor(() => expect(mocks.saved).toHaveBeenCalledWith('people2'));
+    expect(mocks.execGql.mock.calls.map(([gql]) => gql.trimEnd())).toEqual([
+      expect.stringContaining('RENAME PROPERTIES {`id` TO `new_id`}'),
+      rename,
+      rename,
+    ]);
+  });
+
   it('keeps unsaved statements in preview and retries only those after a partial save', async () => {
     mocks.catalog.commentSupport = 'supported';
     const original = person();
@@ -206,12 +243,7 @@ describe('graph type validation and submission', () => {
     mocks.schema.nodeTypeList = [current];
     mocks.schema.originalComment = 'Original model';
     mocks.schema.comment = 'Updated model';
-    mocks.schema.acceptSavedGraphType.mockImplementation(
-      (saved: ReturnType<typeof generateAlterGraphTypeSteps>[number]['saved']) => {
-        mocks.schema.originalNodeTypeList = saved.nodeTypeList;
-        mocks.schema.originalComment = saved.comment;
-      }
-    );
+    mocks.schema.acceptSavedGraphType.mockImplementation(acceptSavedGraphType);
     mocks.execGql
       .mockResolvedValueOnce({ code: 0 })
       .mockResolvedValueOnce({ code: 1, message: 'Comment rejected temporarily' });

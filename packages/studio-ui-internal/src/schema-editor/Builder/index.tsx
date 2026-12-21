@@ -334,15 +334,14 @@ function GraphTypeBuilder(props: SchemaEditorProps) {
         return;
       }
     }
-    const current = prepareStatements();
-    if (!current) return;
-    // A version or metadata retry can change the plan while the preview is open.
-    if (current.length !== previewSteps.length || current.some(({ gql }, i) => gql !== previewSteps[i].gql)) {
-      setPreviewSteps(current);
-      setSubmissionError(t(current.length ? 'previewChanged' : 'updateContentEmptyError'));
+    // A comment retry can refresh the saved snapshots without changing the previewed DDL.
+    const steps = prepareStatements();
+    if (!steps) return;
+    if (steps.length !== previewSteps.length || steps.some(({ gql }, i) => gql !== previewSteps[i].gql)) {
+      setPreviewSteps(steps);
+      setSubmissionError(t(steps.length ? 'previewChanged' : 'updateContentEmptyError'));
       return;
     }
-    const steps = previewSteps;
     if (!steps.length) {
       setSubmissionError(t('updateContentEmptyError'));
       return;
