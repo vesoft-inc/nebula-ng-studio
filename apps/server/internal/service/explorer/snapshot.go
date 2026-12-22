@@ -2,7 +2,6 @@ package explorer
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -57,33 +56,18 @@ func (s *SnapshotService) Add(request *types.AddSnapshotParams) (*types.Snapshot
 }
 
 func (s *SnapshotService) List(request *types.GetSnapshotsParams) (*types.GetSnapshotsResult, error) {
+	filters, err := parseListFilter(request.Filter, snapshotListFields)
+	if err != nil {
+		return nil, s.withErrorMessage(ecode.ErrParam, err)
+	}
 	database, user, err := s.dependencies()
 	if err != nil {
 		return nil, err
 	}
 
-	filter := make(map[string]interface{})
-	if request.Filter != "" {
-		if err := json.Unmarshal([]byte(request.Filter), &filter); err != nil {
-			return nil, s.withErrorMessage(ecode.ErrParam, err)
-		}
-	}
-
 	query := database.Model(&db.Snapshot{}).
-		Where("host = ? AND username = ?", user.Address, user.Username)
-	if name, exists := filter["name"]; exists {
-		nameValue, ok := name.(string)
-		if !ok {
-			return nil, s.withErrorMessage(ecode.ErrParam, errors.New("snapshot name filter must be a string"))
-		}
-		query = query.Where("name LIKE ?", "%"+nameValue+"%")
-		delete(filter, "name")
-	}
-	delete(filter, "host")
-	delete(filter, "username")
-	if len(filter) > 0 {
-		query = query.Where(filter)
-	}
+		Where("host = ? AND username = ?", user.Address, user.Username).
+		Clauses(filters...)
 
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -92,7 +76,7 @@ func (s *SnapshotService) List(request *types.GetSnapshotsParams) (*types.GetSna
 
 	var snapshots []db.Snapshot
 	offset := (request.Page - 1) * request.PageSize
-	if err := query.Select("id", "name", "graph", "graph_type", "thumbnail", "created_at", "updated_at").
+	if err := query.Select("id", "name", "graph", "graph_type", "schema_path", "thumbnail", "created_at", "updated_at").
 		Order("updated_at desc").Offset(offset).Limit(request.PageSize).Find(&snapshots).Error; err != nil {
 		return nil, s.withErrorMessage(ecode.ErrInternalDatabase, err)
 	}
@@ -202,13 +186,14 @@ func (s *SnapshotService) dependencies() (*gorm.DB, *auth.AuthData, error) {
 
 func snapshotItem(snapshot db.Snapshot) types.SnapshotItem {
 	return types.SnapshotItem{
-		ID:        snapshot.ID,
-		Name:      snapshot.Name,
-		Graph:     snapshot.Graph,
-		GraphType: snapshot.GraphType,
-		Data:      snapshot.Data,
-		Thumbnail: snapshot.Thumbnail,
-		CreatedAt: snapshot.CreatedAt.UnixMilli(),
-		UpdatedAt: snapshot.UpdatedAt.UnixMilli(),
+		ID:         snapshot.ID,
+		Name:       snapshot.Name,
+		Graph:      snapshot.Graph,
+		GraphType:  snapshot.GraphType,
+		SchemaPath: snapshot.SchemaPath,
+		Data:       snapshot.Data,
+		Thumbnail:  snapshot.Thumbnail,
+		CreatedAt:  snapshot.CreatedAt.UnixMilli(),
+		UpdatedAt:  snapshot.UpdatedAt.UnixMilli(),
 	}
 }

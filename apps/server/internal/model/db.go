@@ -3,7 +3,9 @@ package db
 import (
 	"fmt"
 	"log"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -31,7 +33,12 @@ func ParseDSN(opts config.Config) (dsn string, err error) {
 		}
 
 	case "sqlite3":
-		dsn = "file:" + opts.Database.SqliteFilePath + "?cache=shared&mode=rwc&synchronous=off&busy_timeout=10000&journal_mode=wal&parseTime=true&loc=Local"
+		filename, err := filepath.Abs(opts.Database.SqliteFilePath)
+		if err != nil {
+			return "", errors.Wrap(err, "resolve sqlite database path")
+		}
+		fileURI := url.URL{Scheme: "file", Path: filepath.ToSlash(filename), RawQuery: "cache=shared&mode=rwc&_busy_timeout=10000"}
+		dsn = fileURI.String()
 
 	default:
 		return "", errors.Errorf("unrecognized dialect: %s", opts.Database.Dialect)

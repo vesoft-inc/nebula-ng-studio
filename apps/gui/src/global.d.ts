@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { Theme as MuiTheme } from '@mui/material/styles';
-import { VesoftPalette } from '@vesoft-inc/ui-components/theme';
+import { VesoftPalette } from '@vesoft-inc/studio-ui-internal/theme';
 
 declare module '@mui/material/styles' {
   interface Theme extends MuiTheme {
@@ -8,15 +8,15 @@ declare module '@mui/material/styles' {
   }
 }
 
-/*
 declare global {
   interface Window {
     APP_CONFIG?: {
       basePath: string;
+      defaultHost: string;
+      defaultPort: string;
     };
   }
 }
-*/
 
 declare module '*.svg?url' {
   const content: string;

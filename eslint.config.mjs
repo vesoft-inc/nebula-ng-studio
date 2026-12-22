@@ -9,13 +9,16 @@ export default [
   {
     ignores: [
       '**/dist/**',
-      'apps/server/assets/public/**',
-      'packages/utils/types/**',
-      'packages/force-graph/src/**',
       'apps/desktop/build/**',
       'apps/desktop/release/**',
       'apps/desktop/.smoke/**',
       '.cache/**',
+      'test-results/**',
+      '**/routeTree.gen.ts',
+      '**/.temp/**',
+      '**/.types/**',
+      'apps/server/assets/public/**',
+      'packages/force-graph/src/**',
     ],
   },
   {

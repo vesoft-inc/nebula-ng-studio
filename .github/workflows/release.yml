@@ -973,7 +973,7 @@ jobs:
               echo '- Channel promotion: handled independently by the published-release workflow.'
             else
               echo '- Channel promotion: waiting for the draft Release to be published.'
-              echo '- Next: review and publish the draft Release; promotion then runs automatically.'
+              echo '- Next: review and publish the draft Release to trigger channel promotion.'
               echo "- Draft: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/edit/${TAG_NAME}"
             fi
           } >> "${GITHUB_STEP_SUMMARY}"

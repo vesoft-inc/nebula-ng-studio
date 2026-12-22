@@ -1,51 +1,43 @@
-import { StrictMode, Suspense } from 'react';
+import '@vesoft-inc/studio-ui-internal/styles.css';
+import { UiProvider } from '@vesoft-inc/studio-ui-internal/provider';
+import { StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { I18nextProvider } from 'react-i18next';
-import { RouterProvider } from 'react-router-dom';
-import { GlobalModal } from '@vesoft-inc/ui-components/modal';
-import { ThemeWrapper, themeStore } from '@vesoft-inc/ui-components/theme';
-import { useBrowserRouter } from '@vesoft-inc/utils';
-import { observer } from 'mobx-react-lite';
+import { RouterProvider } from '@tanstack/react-router';
+import { GlobalModal } from '@vesoft-inc/studio-ui-internal/modal';
+import { ThemeWrapper, themeStore } from '@vesoft-inc/studio-ui-internal/theme';
+import { createGuiRouter } from './app/router';
 import { autorun } from 'mobx';
-import { StoreProvider, useStore } from './stores';
+import { modalStore } from './stores/session';
 import i18n from '@gui/utils/i18n';
-import { injectCssVariable } from '@studio/utils';
-import PageLoading from '@studio/components/PageLoading';
-import routes from '@gui/routes';
+import { injectCssVariable } from '@vesoft-inc/studio-ui-internal/utilities';
+import { PageLoading } from '@vesoft-inc/studio-ui-internal';
 
-const PageRoot = observer(() => {
-  const rootStore = useStore();
-  const { routerStore } = rootStore;
-  autorun(() => {
-    injectCssVariable(themeStore.theme);
-  });
-
-  const router = useBrowserRouter({
-    store: routerStore,
-    future: { v7_startTransition: true },
-    basename: window.APP_CONFIG?.basePath,
-    routes,
-  });
+const PageRoot = ({ router }: { router: ReturnType<typeof createGuiRouter>['router'] }) => {
+  useEffect(() => {
+    return autorun(() => {
+      injectCssVariable(themeStore.theme);
+    });
+  }, []);
 
   return (
     <StrictMode>
-      <StoreProvider value={rootStore}>
-        <I18nextProvider i18n={i18n}>
-          <ThemeWrapper>
-            <Suspense fallback={<PageLoading />}>
-              <RouterProvider router={router} />
-              <GlobalModal store={rootStore.modalStore} />
-            </Suspense>
-          </ThemeWrapper>
-        </I18nextProvider>
-      </StoreProvider>
+      <ThemeWrapper>
+        <UiProvider i18n={i18n} modalStore={modalStore} renderGlobalModal={false} cssBaseline={false}>
+          <Suspense fallback={<PageLoading />}>
+            <RouterProvider router={router} />
+            <GlobalModal store={modalStore} />
+          </Suspense>
+        </UiProvider>
+      </ThemeWrapper>
     </StrictMode>
   );
-});
+};
 
+const application = createGuiRouter();
 const rootElement = document.getElementById('guiApp');
 const root = import.meta.hot?.data?.root || createRoot(rootElement!);
 import.meta.hot?.dispose(() => {
+  application.dispose();
   import.meta.hot!.data.root = root;
 });
-root.render(<PageRoot />);
+root.render(<PageRoot router={application.router} />);

@@ -17,16 +17,22 @@
     "desktop:build": "pnpm --filter nebula-studio-desktop build",
     "desktop:verify": "pnpm --filter nebula-studio-desktop verify",
     "desktop:test": "pnpm --filter nebula-studio-desktop test",
-    "test:release-policy": "node --test scripts/release-channel-policy.test.mjs scripts/native-package-version.test.mjs scripts/release-notes-base.test.mjs",
+    "test:release-policy": "node --test scripts/release-channel-policy.test.mjs scripts/native-package-version.test.mjs scripts/release-notes-base.test.mjs scripts/studio-ui-release.test.mjs",
     "test:server": "go -C apps/server test ./...",
-    "test:integration:graphd": "go -C apps/server test -tags=integration ./integration -v",
-    "test": "turbo test",
+    "test:e2e:install": "playwright install chromium",
+    "test:e2e": "playwright test",
+    "test:e2e:server": "playwright test --config e2e/server.config.ts",
+    "test:e2e:types": "tsc -p e2e/tsconfig.json",
+    "test:e2e:live": "playwright test --config e2e/live.config.ts",
+    "test:integration:graphd": "go -C apps/server test -count=1 -tags=integration ./integration -v",
+    "test": "turbo run test --concurrency=1 -- --minWorkers=1 --maxWorkers=2",
     "lint-staged": "lint-staged",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write . --ignore-path .prettierignore",
     "format:check": "prettier --check . --ignore-path .prettierignore",
-    "prepare": "husky"
+    "prepare": "husky",
+    "build:studio-ui": "turbo run build --filter=@vesoft-inc/studio-ui..."
   },
   "pnpm": {
     "packageExtensions": {
@@ -42,6 +48,8 @@
   "devDependencies": {
     "@commitlint/config-conventional": "^19.5.0",
     "@eslint/js": "^8.57.1",
+    "@playwright/test": "1.58.2",
+    "@types/node": "22.20.4",
     "@typescript-eslint/eslint-plugin": "^6.17.0",
     "@typescript-eslint/parser": "^6.17.0",
     "autoprefixer": "^10.4.14",

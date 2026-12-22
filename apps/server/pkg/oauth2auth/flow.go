@@ -14,11 +14,12 @@ import (
 const FlowCookieName = "oauth2_context"
 
 type FlowContext struct {
-	Verifier  string
-	State     string
-	Host      string
-	Port      int
-	CreatedAt time.Time
+	ReturnPath string
+	Verifier   string
+	State      string
+	Host       string
+	Port       int
+	CreatedAt  time.Time
 }
 
 type FlowStore struct {

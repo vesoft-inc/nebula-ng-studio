@@ -56,7 +56,7 @@ service studio-api {
 	@handler AddGlobalConfig
 	post /global-config (AddGlobalConfigParams) returns (GlobalConfigActionResult)
 
-	@doc "Get Global Config List"
+	@doc "List global configuration. The optional JSON filter accepts the string fields key and value."
 	@handler GetGlobalConfigs
 	get /global-config (GetGlobalConfigsParams) returns (GetGlobalConfigsResult)
 

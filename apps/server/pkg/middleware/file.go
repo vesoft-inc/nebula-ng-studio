@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"html/template"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -30,7 +31,7 @@ func ValidateAuthCookie(r *http.Request, config *config.Config) (*auth.AuthData,
 	if err != nil {
 		return nil, err
 	}
-	authInfo, err := auth.Decode(tokenCookie.Value, config.Auth.TokenSecret, config.Auth.EncryptPassphrase)
+	authInfo, err := auth.Decode(tokenCookie.Value, config.Auth)
 	if err != nil {
 		return nil, err
 	}
@@ -73,27 +74,21 @@ func AssetsMiddlewareWithCtx(svcCtx *svc.ServiceContext) http.Handler {
 		logger := logx.WithContext(r.Context())
 
 		urlPath := r.URL.Path
-		frontendURLPath, _ := frontendPath(urlPath, svcCtx.Config.BasePath)
+		frontendURLPath, withinBase := frontendPath(urlPath, svcCtx.Config.BasePath)
 		if strings.HasPrefix(urlPath, "/api-") || strings.HasPrefix(frontendURLPath, "/api-") {
 			http.NotFound(w, r)
 			return
 		}
-		if filepath.Ext(urlPath) == "" && !strings.HasPrefix(r.URL.Path, path.Join(svcCtx.Config.BasePath, "/login")) {
-			_, err := ValidateAuthCookie(r, &svcCtx.Config)
-			if err != nil {
-				// protocol := "http"
-				// if r.TLS != nil {
-				// 	protocol = "https"
-				// }
-				redirectUrl := path.Join(svcCtx.Config.BasePath, "/login")
-				if svcCtx.Config.Auth.LogoutRedirectUrl != "" {
-					redirectUrl = "/"
-					logger.Infof("login with error: %v, redirect to %s", err, redirectUrl)
-					http.Redirect(w, r, redirectUrl, http.StatusFound)
-					return
+		loginPage := withinBase && strings.EqualFold(frontendURLPath, "/login")
+		if filepath.Ext(urlPath) == "" && !loginPage {
+			if _, err := ValidateAuthCookie(r, &svcCtx.Config); err != nil {
+				loginURL := path.Join("/", svcCtx.Config.BasePath, "login")
+				if withinBase && (frontendURLPath != "/" || r.URL.RawQuery != "") {
+					target := utils.LoginReturnPath(svcCtx.Config.BasePath, r.URL.RequestURI())
+					loginURL += "?redirect=" + url.QueryEscape(target)
 				}
-				logger.Infof("login with error: %v, redirect to %s", err, redirectUrl)
-				http.Redirect(w, r, redirectUrl, http.StatusFound)
+				logger.Infof("redirecting unauthenticated page request to login: %v", err)
+				http.Redirect(w, r, loginURL, http.StatusFound)
 				return
 			}
 		}

@@ -52,27 +52,27 @@ type (
 	prefix: /api-studio/sketch
 )
 service studio-api {
-	@doc "Create Sketch"
+	@doc "Create a sketch owned by the signed-in Graphd address and username."
 	@handler CreateSketch
 	post /create (CreateSketchRequest) returns (SketchIDResult)
 
-	@doc "Get Sketch List"
+	@doc "List sketches owned by the signed-in Graphd address and username."
 	@handler GetSketchList
 	get /list (GetSketchesRequest) returns (SketchList)
 
-	@doc "Get Sketch Item"
+	@doc "Read an owned sketch. Missing or unowned sketches return ErrNotFound."
 	@handler GetSketchItem
 	get /:id (GetSketchItemRequest) returns (GetSketchItemResult)
 
-	@doc "Get Sketch List Total Num"
+	@doc "Count sketches owned by the signed-in Graphd address and username."
 	@handler GetSketchTotalNum
 	get /total returns (SketchTotalNumResult)
 
-	@doc "Delete Sketch"
+	@doc "Delete an owned sketch. Missing or unowned sketches return ErrNotFound."
 	@handler DeleteSketch
 	delete /delete/:id (DeleteSketchRequest)
 
-	@doc "Update Sketch Item"
+	@doc "Update an owned sketch. Missing or unowned sketches return ErrNotFound."
 	@handler UpdateSketch
 	put /update/:id (UpdateSketchRequest)
 }

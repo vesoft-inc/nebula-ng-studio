@@ -27,7 +27,7 @@ func InitClientContainer() {
 }
 
 func GetClientContainer() *ClientLRU {
-	logx.Infof("clientContainer len: %v", clientContainer.list.Len())
+	logx.Infof("clientContainer len: %v", clientContainer.Len())
 	return clientContainer
 }
 
@@ -131,10 +131,9 @@ func GetClient(uniqueId string) (*Client, error) {
 func RemoveClient(uniqueId string) {
 	clientMux.Lock()
 	defer clientMux.Unlock()
-	client := clientContainer.GetClient(uniqueId)
+	client := clientContainer.RemoveSpecClient(uniqueId)
 	if client != nil {
 		client.GetPool().Close()
-		clientContainer.RemoveSpecClient(uniqueId)
 	}
 	ClearConsoleClient(uniqueId)
 }
@@ -170,6 +169,11 @@ func PingWithClientInfo(address string, username string, password string) (strin
 	}
 	version := resp.Tables[0]["version"].(nebulaTypes.String)
 	return version.String(), nil
+}
+
+// PingWithTokenClientInfo probes Graphd using token authentication without an OAuth2 server.
+func PingWithTokenClientInfo(address string, username string, token string) (string, error) {
+	return pingWithTokenAuth(address, username, token, "")
 }
 
 func PingWithOAuth2ClientInfo(address string, username string, token string, serverName string) (string, error) {

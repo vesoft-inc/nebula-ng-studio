@@ -38,7 +38,7 @@ type (
 		ClientID         string `json:"clientId"`
 		CoreVersion      string `json:"coreVersion"`
 		Version          string `json:"version"`
-		Token            string `json:"token"` // token is used for OAuth2 authentication
+		Token            string `json:"token"` // token is passed to Graphd authentication
 		OAuth2SessionID  string `json:"oauth2SessionID,omitempty"`
 		OAuth2ServerName string `json:"oauth2ServerName,omitempty"`
 	}
@@ -136,7 +136,7 @@ func CreateToken(authData *AuthData, config *config.Config) (string, error) {
 			EncryptedAuthData: encryptedAuthData,
 			RegisteredClaims: jwt.RegisteredClaims{
 				ExpiresAt: &jwt.NumericDate{Time: time.Unix(expiresAt, 0)},
-				Issuer:    config.Auth.TokenSecret,
+				Issuer:    config.Auth.EffectiveTokenIssuer(),
 			},
 		})
 	return token.SignedString([]byte(config.Auth.TokenSecret))
@@ -189,10 +189,15 @@ func ParseConnectDBParams(params *types.ConnectDBParams, config *config.Config) 
 	return tokenString, err
 }
 
-func AuthMiddlewareWithCtx(svcCtx *svc.ServiceContext) rest.Middleware {
+func AuthMiddlewareWithCtx(svcCtx *svc.ServiceContext, extraPublicRoutes ...rest.Route) rest.Middleware {
+	type endpoint struct{ method, path string }
+	publicRoutes := make(map[endpoint]bool, len(extraPublicRoutes))
+	for _, route := range extraPublicRoutes {
+		publicRoutes[endpoint{route.Method, route.Path}] = true
+	}
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if isNoAPIAuthRoute(r.URL.Path) {
+			if isNoAPIAuthRoute(r.URL.Path) || publicRoutes[endpoint{r.Method, r.URL.Path}] {
 				next(w, r)
 				return
 			}
@@ -204,7 +209,7 @@ func AuthMiddlewareWithCtx(svcCtx *svc.ServiceContext) rest.Middleware {
 				return
 			}
 
-			auth, authErr := Decode(tokenCookie.Value, svcCtx.Config.Auth.TokenSecret, svcCtx.Config.Auth.EncryptPassphrase)
+			auth, authErr := Decode(tokenCookie.Value, svcCtx.Config.Auth)
 			if authErr != nil {
 				svcCtx.ResponseHandler.Handle(w, r, nil, withErrorMessage(ecode.ErrSession, authErr))
 				return
@@ -365,30 +370,22 @@ func recreateOAuth2Client(authData *AuthData) (*nebula.Client, error) {
 	return client, nil
 }
 
-func Decode(tokenString, secret string, passphrase string) (*AuthData, error) {
+func Decode(tokenString string, authConfig config.Auth) (*AuthData, error) {
 	claims := authClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, &claims, func(token *jwt.Token) (interface{}, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-		}
-		return []byte(secret), nil
-	})
+	token, err := jwt.ParseWithClaims(tokenString, &claims, func(*jwt.Token) (interface{}, error) {
+		return []byte(authConfig.TokenSecret), nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil {
 		return nil, err
 	}
-	// Capturing signature invalid error in the situation of data tamper,
-	// other validation errors are ignored
-	if ve, ok := err.(*jwt.ValidationError); ok {
-		if ve.Errors == jwt.ValidationErrorSignatureInvalid {
-			return nil, errors.New("token signature validation failed")
-		}
+	if !token.Valid {
+		return nil, errors.New("invalid token")
+	}
+	if claims.Issuer != authConfig.EffectiveTokenIssuer() {
+		return nil, errors.New("token has invalid issuer")
 	}
 
-	if _, ok := token.Claims.(*authClaims); !ok {
-		return nil, errors.New("couldn't handle this token")
-	}
-
-	decryptedAuthData, err := Decrypt(claims.EncryptedAuthData, passphrase)
+	decryptedAuthData, err := Decrypt(claims.EncryptedAuthData, authConfig.EncryptPassphrase)
 	if err != nil {
 		return nil, err
 	}

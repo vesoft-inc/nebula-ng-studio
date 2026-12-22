@@ -18,14 +18,15 @@ type (
 		Filter   string `form:"filter,optional"`
 	}
 	SnapshotItem {
-		ID        string `json:"id"`
-		Name      string `json:"name"`
-		Graph     string `json:"graph"`
-		GraphType string `json:"graph_type"`
-		Data      string `json:"data"`
-		Thumbnail string `json:"thumbnail"`
-		CreatedAt int64  `json:"created_at"`
-		UpdatedAt int64  `json:"updated_at"`
+		ID         string `json:"id"`
+		Name       string `json:"name"`
+		Graph      string `json:"graph"`
+		GraphType  string `json:"graph_type"`
+		SchemaPath string `json:"schemaPath"`
+		Data       string `json:"data"`
+		Thumbnail  string `json:"thumbnail"`
+		CreatedAt  int64  `json:"created_at"`
+		UpdatedAt  int64  `json:"updated_at"`
 	}
 	GetSnapshotsResult {
 		Total    int            `json:"total"`
@@ -67,7 +68,7 @@ service studio-api {
 	prefix: /api-studio/explorer
 )
 service studio-api {
-	@doc "Get Snapshots"
+	@doc "List snapshots for the signed-in Graphd address and username. The optional JSON filter accepts the string fields id, name, graph and schema_path. Name matches a literal substring."
 	@handler GetSnapshots
 	get /snapshots (GetSnapshotsParams) returns (GetSnapshotsResult)
 

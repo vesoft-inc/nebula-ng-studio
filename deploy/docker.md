@@ -25,6 +25,7 @@ services:
       - '${STUDIO_PORT:-7001}:7001'
     environment:
       - STUDIO_TOKEN_SECRET
+      - STUDIO_TOKEN_ISSUER
       - STUDIO_ENCRYPT_PASSPHRASE
       - STUDIO_GRAPHD_DEFAULT_HOST
       - STUDIO_GRAPHD_DEFAULT_PORT
@@ -66,13 +67,15 @@ Automatic repair requires writable storage that permits ownership changes. Read-
 
 Set `STUDIO_IMAGE_TAG` to an exact version to pin the Compose image.
 
-Studio generates temporary authentication secrets when none are configured, invalidating existing sessions after a restart. Set stable `STUDIO_TOKEN_SECRET` and `STUDIO_ENCRYPT_PASSPHRASE` values in the deployment environment. The passphrase must be 16, 24, or 32 bytes. For example:
+Studio generates temporary authentication secrets by default. To set fixed secrets, pass `STUDIO_TOKEN_SECRET` and `STUDIO_ENCRYPT_PASSPHRASE` in the deployment environment.
 
 ```bash
 STUDIO_TOKEN_SECRET='<stable-random-value>' \
 STUDIO_ENCRYPT_PASSPHRASE='<16-or-24-or-32-byte-value>' \
 docker compose up -d
 ```
+
+Use `STUDIO_TOKEN_ISSUER` to override the default issuer `studio`. When upgrading an affected release, rotate the signing secret during the upgrade. [Authentication settings and rotation](../apps/server/etc/README.md#authentication-settings)
 
 The image reads `/app/etc/config.yaml` by default. For other settings, mount a complete, readable YAML file at that path as read-only. Keep the existing data volume:
 

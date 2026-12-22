@@ -1,5 +1,4 @@
-import { GraphDataTableValueType } from '@studio/interfaces/console';
-import { GQLResult, GQLResultPlanInfo } from '@vesoft-inc/utils';
+import type { GraphDataTableValueType, GQLResult, GQLResultPlanInfo } from '@vesoft-inc/studio-core/contracts';
 
 interface GraphNodeRestGQLResult {
   graph: string;

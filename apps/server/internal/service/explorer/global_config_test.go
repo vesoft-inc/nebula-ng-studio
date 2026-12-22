@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/vesoft-inc/nebula-ng-studio/apps/server/internal/config"
+	"github.com/vesoft-inc/nebula-ng-studio/apps/server/internal/svc"
 	"github.com/vesoft-inc/nebula-ng-studio/apps/server/internal/types"
 )
 
@@ -54,4 +56,35 @@ func TestGlobalConfigServiceValidatesErrors(t *testing.T) {
 	require.Error(t, err)
 	_, err = service.Delete(&types.DeleteGlobalConfigParams{Key: "missing"})
 	require.Error(t, err)
+}
+
+func TestGlobalConfigServiceListFiltersKeyAndValue(t *testing.T) {
+	service := NewGlobalConfigService(contextWithUser("alice"), newExplorerServiceContext(t))
+	_, err := service.Add(&types.AddGlobalConfigParams{Key: "theme", Value: "Alice's theme"})
+	require.NoError(t, err)
+	_, err = service.Add(&types.AddGlobalConfigParams{Key: "fallback", Value: "Alice's theme"})
+	require.NoError(t, err)
+
+	result, err := service.List(&types.GetGlobalConfigsParams{
+		Page: 1, PageSize: 1, Filter: `{"value":"Alice's theme"}`,
+	})
+	require.NoError(t, err)
+	require.Equal(t, 2, result.Total)
+	require.Len(t, result.Items, 1)
+
+	result, err = service.List(&types.GetGlobalConfigsParams{
+		Page: 1, PageSize: 10, Filter: `{"key":"theme","value":"Alice's theme"}`,
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1, result.Total)
+	require.Len(t, result.Items, 1)
+	require.Equal(t, "theme", result.Items[0].Key)
+}
+
+func TestGlobalConfigServiceListRejectsInvalidFilters(t *testing.T) {
+	service := NewGlobalConfigService(contextWithUser("alice"), svc.NewServiceContext(config.Config{}, nil))
+	for _, filter := range []string{`[]`, `null`, `{"unknown":"value"}`, `{"key":1}`, `{"value":null}`} {
+		_, err := service.List(&types.GetGlobalConfigsParams{Page: 1, PageSize: 10, Filter: filter})
+		requireInvalidFilter(t, filter, err)
+	}
 }

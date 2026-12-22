@@ -1,30 +1,40 @@
 import { computed, makeAutoObservable, observable } from 'mobx';
 import i18n, { Language } from '@studio/utils/i18n';
 import { connect, disconnect, fetchUserInfo, oauth2Connect } from '@studio/services';
-import { type RootStore } from '.';
-import { IUserInfo } from '@studio/interfaces';
+import { IUserInfo } from '@vesoft-inc/studio-ui-internal/schema/types';
 import { LANG_KEY } from '@studio/utils/constant';
-import { LocalStorageUtil } from '@studio/utils/function';
-import { brandConfig, isGuiTarget } from '@studio/utils';
-import { encrypt } from '@vesoft-inc/utils';
+import { LocalStorageUtil } from '@vesoft-inc/studio-core/browser';
+import { brandConfig } from '@studio/utils';
+import { encrypt } from '@vesoft-inc/studio-core/crypto';
+import { sessionRequests } from '@studio/services/sessionRequests';
 
 export class CommonStore {
   dbName = brandConfig.consoleName;
   prodName = 'Studio';
   hasDarkMode = true;
 
-  rootStore?: RootStore;
-  loading = false;
+  deps?: {
+    iconGroupStore: { clear: () => void };
+    consoleStore: { clearConsole: () => void };
+    schemaStore: { reset: () => void };
+    clearOverlays?: () => void;
+    resetServiceAdapters?: () => void;
+    onLogout: (redirectUrl?: string) => void;
+  };
+  sessionStatus: 'idle' | 'checking' | 'authenticated' | 'anonymous' = 'idle';
+  sessionRevision = 0;
+  private initialization?: Promise<boolean>;
   language = i18n.language;
 
   i18n = i18n;
 
   userInfo?: IUserInfo;
 
-  constructor(rootStore?: RootStore) {
-    makeAutoObservable(this, {
+  constructor() {
+    makeAutoObservable<this, 'initialization'>(this, {
       // observables
-      rootStore: observable.ref,
+      deps: false,
+      initialization: false,
       userInfo: observable.ref,
       // computed
       isEnLang: computed,
@@ -34,8 +44,6 @@ export class CommonStore {
       changeLanguage: false,
       login: false,
     });
-    this.rootStore = rootStore;
-    this.authValidation();
     i18n.on('languageChanged', this.setLanguage);
   }
 
@@ -47,16 +55,16 @@ export class CommonStore {
     return !!this.userInfo;
   }
 
-  authValidation = async () => {
-    if (isGuiTarget) return;
-    const { pathname } = window.location;
-    if (!pathname.includes('/login')) {
-      this.getUserInfo();
-    }
-  };
-
-  setLoading = (loading: boolean) => {
-    this.loading = loading;
+  initializeSession = (): Promise<boolean> => {
+    if (this.isLogin) return Promise.resolve(true);
+    if (this.initialization) return this.initialization;
+    if (this.sessionStatus === 'anonymous') return Promise.resolve(false);
+    this.sessionStatus = 'checking';
+    const pending = this.getUserInfo().finally(() => {
+      if (this.initialization === pending) this.initialization = undefined;
+    });
+    this.initialization = pending;
+    return pending;
   };
 
   setLanguage = (lng: string) => {
@@ -68,64 +76,105 @@ export class CommonStore {
     i18n.changeLanguage(lng);
   };
 
-  // setLoginInfo = (host: string, username: string) => {
-  //   this.host = host;
-  //   this.username = username;
-  // };
-
   login = async (payload: { address: string; port: string; username: string; password: string }) => {
+    this.invalidateSession();
+    const revision = this.sessionRevision;
     const { port, username, password } = payload;
     const address = payload.address.trim().replace(/^https?:\/\//, '');
 
     const authorization = await encrypt(JSON.stringify([username, password]));
+    if (revision !== this.sessionRevision) return false;
 
     const { code } = await connect(
       { address: `${address}:${+port}` },
       { headers: { Authorization: `Bearer ${authorization}` } }
     );
-    const success = code === 0;
-    if (success) {
-      await this.getUserInfo();
-    }
-
-    return success;
+    if (revision !== this.sessionRevision || code !== 0) return false;
+    return this.getUserInfo();
   };
 
-  oauth2Login = async (payload: { address: string; port: string }) => {
+  oauth2Login = async (payload: { address: string; port: string }, redirect?: string) => {
+    this.invalidateSession();
+    const revision = this.sessionRevision;
     const address = payload.address.trim().replace(/^https?:\/\//, '');
-    const { code, data } = await oauth2Connect({ address: `${address}:${+payload.port}` });
-    if (code === 0 && data?.redirect) {
+    const { code, data } = await oauth2Connect({ address: `${address}:${+payload.port}`, redirect });
+    if (revision === this.sessionRevision && code === 0 && data?.redirect) {
       window.location.href = data.redirect;
       return true;
     }
     return false;
   };
 
-  logout = async () => {
-    const res = await disconnect();
-    if (res.code === 0) {
-      this.rootStore?.explorerStore.destroy();
-      this.rootStore?.iconGroupStore.clear();
-      this.setUserInfo(undefined);
-      this.rootStore?.consoleStore.clearConsole();
-      if (res.data?.data.redirectUrl) {
-        window.location.replace(`${window.location.protocol}//${res.data?.data.redirectUrl}`);
-        return;
+  attach = (deps: NonNullable<CommonStore['deps']>) => {
+    this.deps = deps;
+  };
+
+  private explorerDestroy?: () => void;
+
+  registerExplorerDestroy = (destroy: () => void) => {
+    this.explorerDestroy = destroy;
+    return () => {
+      if (this.explorerDestroy === destroy) {
+        this.explorerDestroy = undefined;
       }
-      this.rootStore?.routerStore.replace('/login');
+    };
+  };
+
+  logout = async () => {
+    const revision = this.sessionRevision;
+    const res = await disconnect();
+    if (revision === this.sessionRevision && res.code === 0) {
+      this.invalidateSession();
+      this.deps?.onLogout(res.data?.data.redirectUrl);
     }
+  };
+
+  invalidateSession = () => {
+    this.sessionRevision += 1;
+    this.initialization = undefined;
+    sessionRequests.reset();
+    this.deps?.resetServiceAdapters?.();
+    this.userInfo = undefined;
+    this.sessionStatus = 'anonymous';
+    this.explorerDestroy?.();
+    this.explorerDestroy = undefined;
+    this.deps?.iconGroupStore.clear();
+    this.deps?.consoleStore.clearConsole();
+    this.deps?.schemaStore.reset();
+    this.deps?.clearOverlays?.();
   };
 
   setUserInfo = (userInfo?: IUserInfo) => {
+    if (!userInfo) {
+      this.invalidateSession();
+      return;
+    }
+    if (this.userInfo && (this.userInfo.address !== userInfo.address || this.userInfo.username !== userInfo.username)) {
+      this.invalidateSession();
+    } else if (this.userInfo && this.userInfo.curSchemaPath !== userInfo.curSchemaPath) {
+      this.deps?.consoleStore.clearConsole();
+    }
     this.userInfo = userInfo;
+    this.sessionStatus = 'authenticated';
+  };
+
+  setSchemaPath = (path: string) => {
+    if (this.userInfo) this.setUserInfo({ ...this.userInfo, curSchemaPath: path });
   };
 
   getUserInfo = async () => {
-    const res = await fetchUserInfo();
-    const success = res.code === 0;
-    if (success) {
-      this.setUserInfo(res.data);
+    const revision = this.sessionRevision;
+    try {
+      const res = await fetchUserInfo();
+      if (revision !== this.sessionRevision) return false;
+      if (res.code === 0 && res.data) {
+        this.setUserInfo(res.data);
+        return true;
+      }
+    } catch {
+      // Transport errors are reported by the request layer; protected pages stay unmounted.
     }
-    return success;
+    if (revision === this.sessionRevision) this.invalidateSession();
+    return false;
   };
 }

@@ -10,6 +10,7 @@ import (
 	db "github.com/vesoft-inc/nebula-ng-studio/apps/server/internal/model"
 	"github.com/vesoft-inc/nebula-ng-studio/apps/server/internal/svc"
 	"github.com/vesoft-inc/nebula-ng-studio/apps/server/pkg/auth"
+	"github.com/vesoft-inc/nebula-ng-studio/apps/server/pkg/ecode"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -47,4 +48,11 @@ func contextWithUser(username string) context.Context {
 		Address:  "127.0.0.1:9669",
 		Username: username,
 	})
+}
+
+func requireInvalidFilter(t *testing.T, filter string, err error) {
+	t.Helper()
+	codeErr, ok := ecode.AsCodeError(err)
+	require.True(t, ok, "expected a coded error for filter %s, got %v", filter, err)
+	require.Equal(t, ecode.ErrParam.GetCode(), codeErr.GetCode(), "filter %s", filter)
 }

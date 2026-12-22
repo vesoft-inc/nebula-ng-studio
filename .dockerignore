@@ -25,7 +25,6 @@ apps/server/run
 apps/server/vendor
 apps/server/**/*.crt
 apps/server/**/*.pem
-packages/utils/types
 apps/desktop/build
 apps/desktop/release
 apps/desktop/.smoke

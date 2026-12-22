@@ -92,10 +92,15 @@ func (s *oauth2Service) Connect(req *types.Oauth2ConnectReq) (*types.Oauth2Conne
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate oauth2 flow id: %w", err)
 	}
+	returnPath := oauth2CallbackRedirectPath(s.svcCtx.Config)
+	if req.Redirect != "" {
+		returnPath = utils.LoginReturnPath(s.svcCtx.Config.BasePath, req.Redirect)
+	}
 	if err := oauth2auth.GetFlowStore().Set(flowID, &oauth2auth.FlowContext{
-		Verifier: verifier,
-		State:    state,
-		Host:     strings.TrimSpace(req.Address),
+		ReturnPath: returnPath,
+		Verifier:   verifier,
+		State:      state,
+		Host:       strings.TrimSpace(req.Address),
 	}); err != nil {
 		return nil, fmt.Errorf("failed to store oauth2 flow: %w", err)
 	}
@@ -194,7 +199,7 @@ func (s *oauth2Service) Callback(req *types.Oauth2CallbackReq) error {
 	if !ok {
 		return nil
 	}
-	http.Redirect(httpRes, httpReq, oauth2CallbackRedirectPath(s.svcCtx.Config), http.StatusFound)
+	http.Redirect(httpRes, httpReq, flow.ReturnPath, http.StatusFound)
 	return nil
 }
 

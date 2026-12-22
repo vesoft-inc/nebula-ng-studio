@@ -6,15 +6,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/zeromicro/go-zero/rest"
 )
 
 type Config struct {
 	rest.RestConf
-	BasePath    string `json:"basePath,optional"`
-	DefaultHost string `json:"defaultHost,optional"`
-	DefaultPort string `json:"defaultPort,optional"`
+	BasePath    string   `json:"basePath,optional"`
+	DefaultHost string   `json:"defaultHost,optional"`
+	DefaultPort string   `json:"defaultPort,optional"`
+	Plugins     []string `json:",optional"`
 	Assets      Assets
 	Auth        Auth
 	SSO         SSO `json:",optional" yaml:"sso"`
@@ -65,6 +67,7 @@ type Database struct {
 
 type Auth struct {
 	TokenName          string
+	TokenIssuer        string `json:",optional"`
 	TokenSecret        string `json:",optional"`
 	EncryptPassphrase  string `json:",optional"`
 	TokenMaxAge        int64
@@ -86,6 +89,8 @@ type Nebula struct {
 }
 
 const (
+	defaultTokenIssuer   = "studio"
+	tokenIssuerEnv       = "STUDIO_TOKEN_ISSUER"
 	tokenSecretEnv       = "STUDIO_TOKEN_SECRET"
 	encryptPassphraseEnv = "STUDIO_ENCRYPT_PASSPHRASE"
 )
@@ -104,6 +109,15 @@ var tokenSecretSource, encryptPassphraseSource secretSource
 
 func GetConfig() *Config {
 	return configIns
+}
+
+// EffectiveTokenIssuer returns the configured JWT issuer or a neutral default.
+func (a Auth) EffectiveTokenIssuer() string {
+	issuer := strings.TrimSpace(a.TokenIssuer)
+	if issuer == "" {
+		return defaultTokenIssuer
+	}
+	return issuer
 }
 
 func (c *Config) Validate() error {
@@ -156,6 +170,14 @@ func (c *Config) completeAuth() error {
 	if err != nil {
 		return err
 	}
+
+	if issuer, ok := os.LookupEnv(tokenIssuerEnv); ok {
+		c.Auth.TokenIssuer = issuer
+	}
+	c.Auth.TokenIssuer = c.Auth.EffectiveTokenIssuer()
+	if strings.Contains(c.Auth.TokenIssuer, c.Auth.TokenSecret) {
+		return fmt.Errorf("Auth.TokenIssuer must not contain Auth.TokenSecret")
+	}
 	return nil
 }
 
@@ -169,16 +191,11 @@ func (c *Config) Complete() error {
 			return fmt.Errorf("resolve sqlite database path: %w", err)
 		}
 
-		if _, err := os.Stat(abs); os.IsNotExist(err) {
-			if _, err := os.Stat(filepath.Dir(abs)); os.IsNotExist(err) {
-				if err := os.MkdirAll(filepath.Dir(abs), os.ModePerm); err != nil {
-					return fmt.Errorf("create sqlite database directory: %w", err)
-				}
-			}
-			if err := os.WriteFile(abs, []byte(""), os.ModePerm); err != nil {
-				return fmt.Errorf("create sqlite database file: %w", err)
-			}
+		c.Database.SqliteFilePath = abs
+		if err := os.MkdirAll(filepath.Dir(abs), os.ModePerm); err != nil {
+			return fmt.Errorf("create sqlite database directory: %w", err)
 		}
+		// The SQLite driver creates the file when it opens the connection.
 	}
 	return nil
 }
