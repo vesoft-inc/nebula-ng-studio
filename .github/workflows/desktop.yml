@@ -76,7 +76,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libgbm1 libxss1 libxtst6
+          sudo apt-get install -y xvfb fuse3 libfuse2t64 libnss3 libatk-bridge2.0-0 libgtk-3-0 libgbm1 libxss1 libxtst6
           sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
 
       - name: Ensure MinGW-w64 for CGO on Windows
@@ -102,7 +102,7 @@ jobs:
         if: runner.os != 'Linux'
         run: pnpm desktop:verify
 
-      - name: Verify packaged app (xvfb)
+      - name: Launch unpacked app and AppImage (xvfb)
         if: runner.os == 'Linux'
         run: xvfb-run -a pnpm desktop:verify
 
@@ -113,10 +113,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           path: |
-            apps/desktop/release/*.dmg
-            apps/desktop/release/*.zip
-            apps/desktop/release/*.exe
-            apps/desktop/release/*.AppImage
-            apps/desktop/release/*.deb
-            apps/desktop/release/*.tar.gz
+            apps/desktop/release/*-mac-*.dmg
+            apps/desktop/release/*-win-x64.zip
+            apps/desktop/release/*-win-x64.exe
+            apps/desktop/release/*-linux-x64.AppImage
             apps/desktop/release/SHA256SUMS

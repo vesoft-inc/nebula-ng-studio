@@ -34,7 +34,6 @@ mac:
   darkModeSupport: true
   target:
     - dmg
-    - zip
   artifactName: NebulaGraph-Studio-${version}-mac-${arch}.${ext}
   # The bundled Go server is a nested Mach-O binary. It is linker-signed
   # (ad-hoc) by the Go toolchain, and must be re-signed with the Developer ID
@@ -68,15 +67,5 @@ linux:
     provides a browser-based visualization and querying interface for NebulaGraph.
   target:
     - AppImage
-    - deb
-    - tar.gz
-  artifactName: NebulaGraph-Studio-${version}-linux-${arch}.${ext}
-
-# AppImage and deb use their own arch spellings (x86_64/amd64). Normalize the
-# artifact names to the x64 suffix used by the rest of the release outputs.
-appImage:
-  artifactName: NebulaGraph-Studio-${version}-linux-x64.${ext}
-
-deb:
-  maintainer: Vesoft Inc. <support@vesoft.com>
+  # AppImage uses x86_64 for x64. Keep the download name consistent across platforms.
   artifactName: NebulaGraph-Studio-${version}-linux-x64.${ext}

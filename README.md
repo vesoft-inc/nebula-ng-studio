@@ -60,7 +60,7 @@ Choose a desktop package from `apps/desktop/release/` for your platform.
 
 - **macOS** — Use the `.dmg` for Apple Silicon (arm64) or Intel (x64).
 - **Windows x64** — Use the NSIS `.exe` installer or extract the `.zip` to run without installing.
-- **Linux x64** — Install the `.deb` on Debian or Ubuntu, or run the `.AppImage` directly.
+- **Linux x64** — Make the `.AppImage` executable with `chmod +x` and run it on a system with FUSE support.
 
 The [desktop workflow](.github/workflows/desktop.yml) builds Windows and Linux packages
 on native runners because the Go server uses CGO. See the [desktop guide](apps/desktop/README.md)

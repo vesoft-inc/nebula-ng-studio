@@ -7,11 +7,11 @@ reachable NebulaGraph 5.x deployment without a separate Studio installation.
 
 ## Supported targets
 
-| Platform          | Recommended packages | Notes                           |
-| ----------------- | -------------------- | ------------------------------- |
-| macOS arm64 / x64 | `.dmg`               | Ad-hoc signed, not notarized    |
-| Windows x64       | NSIS `.exe`, `.zip`  | Unsigned. SmartScreen may warn. |
-| Linux x64         | `.AppImage`, `.deb`  | Unsigned                        |
+| Platform          | Packages            | Notes                           |
+| ----------------- | ------------------- | ------------------------------- |
+| macOS arm64 / x64 | `.dmg`              | Ad-hoc signed, not notarized    |
+| Windows x64       | NSIS `.exe`, `.zip` | Unsigned. SmartScreen may warn. |
+| Linux x64         | `.AppImage`         | Unsigned                        |
 
 `pnpm desktop:build` builds the host platform. On macOS it builds **both** arm64 and
 x64 by default. Windows and Linux builds are native because the Go server uses CGO
@@ -42,14 +42,14 @@ pnpm desktop:build
 
 ### Build outputs
 
-The build writes packages to `apps/desktop/release/`. The macOS ZIP and Linux
-tar archive are additional formats for manual extraction.
+The three desktop jobs produce five packages in total. Each platform build writes
+its packages and a separate `SHA256SUMS` file to `apps/desktop/release/`.
 
-| Platform | Package filenames                                              |
-| -------- | -------------------------------------------------------------- |
-| macOS    | `NebulaGraph-Studio-<version>-mac-{arm64,x64}.{dmg,zip}`       |
-| Windows  | `NebulaGraph-Studio-<version>-win-x64.{exe,zip}`               |
-| Linux    | `NebulaGraph-Studio-<version>-linux-x64.{AppImage,deb,tar.gz}` |
+| Platform | Package filenames                                  |
+| -------- | -------------------------------------------------- |
+| macOS    | `NebulaGraph-Studio-<version>-mac-{arm64,x64}.dmg` |
+| Windows  | `NebulaGraph-Studio-<version>-win-x64.{exe,zip}`   |
+| Linux    | `NebulaGraph-Studio-<version>-linux-x64.AppImage`  |
 
 ### Local build directories
 
@@ -64,8 +64,9 @@ build intermediates. The desktop workflow excludes them from uploads.
 open "apps/desktop/release/mac-arm64/NebulaGraph Studio.app"
 # Windows
 start "" "apps\desktop\release\NebulaGraph-Studio-<version>-win-x64.exe"
-# Linux
-chmod +x apps/desktop/release/NebulaGraph-Studio-<version>-linux-x64.AppImage
+# Linux (requires FUSE support, including libfuse2t64 on Ubuntu 24.04)
+chmod +x apps/desktop/release/*-linux-x64.AppImage
+apps/desktop/release/*-linux-x64.AppImage
 ```
 
 `pnpm desktop:build` performs the full pipeline:
@@ -105,14 +106,18 @@ a custom directory.
 
 `pnpm desktop:verify` checks each packaged app's executable and bundled Go server
 architecture, resources, installer artifacts, `SHA256SUMS`, and (where the host can run
-that architecture) the packaged `--smoke-test`. On macOS the x64 app is launched through
-Rosetta when available; on Linux CI it runs under `xvfb-run`.
+that architecture) the packaged `--smoke-test`. Local macOS builds can use Rosetta
+to launch the x64 app on Apple Silicon. Linux verification launches both the unpacked
+app and the final AppImage in separate data directories. Each must start the bundled
+server and render the login form at `/login`. For a directory-only build from
+`pnpm desktop:pack`, run `pnpm desktop:verify --dir` to skip distribution packages
+and checksums.
 
 The cross-platform workflow is [`.github/workflows/desktop.yml`](../../.github/workflows/desktop.yml):
 
 - macOS arm64 + x64
 - Windows x64 (installs MinGW-w64 for CGO when needed)
-- Linux x64 (xvfb for the smoke test)
+- Linux x64 (FUSE for the AppImage and Xvfb for both smoke tests)
 
 Each job uploads its installers, archives, and `SHA256SUMS` as a workflow artifact.
 

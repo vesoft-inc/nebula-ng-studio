@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanupStaleServer } from '../src/server/manager.mjs';
 import { versionInfo } from '../src/version.mjs';
+import { packageNames } from './artifacts.mjs';
 import { binaryExtension, expectedBinaryFormat, readBinaryArchitecture } from './binary-arch.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -149,27 +150,8 @@ function verifyBinary(file, expectedArch, label) {
   return info;
 }
 
-function expectedArtifacts(version, arch) {
-  if (PLATFORM === 'darwin') {
-    return [
-      `NebulaGraph-Studio-${version.version}-mac-${arch}.dmg`,
-      `NebulaGraph-Studio-${version.version}-mac-${arch}.zip`,
-    ];
-  }
-  if (PLATFORM === 'win32') {
-    return [
-      `NebulaGraph-Studio-${version.version}-win-${arch}.exe`,
-      `NebulaGraph-Studio-${version.version}-win-${arch}.zip`,
-    ];
-  }
-  return [
-    `NebulaGraph-Studio-${version.version}-linux-${arch}.AppImage`,
-    `NebulaGraph-Studio-${version.version}-linux-${arch}.deb`,
-    `NebulaGraph-Studio-${version.version}-linux-${arch}.tar.gz`,
-  ];
-}
-
-function verifyChecksums(outputDir) {
+export function verifyChecksums(outputDir, artifacts) {
+  const remaining = new Set(artifacts);
   const checksumFile = path.join(outputDir, 'SHA256SUMS');
   assertFile(checksumFile, 'SHA256SUMS');
   const lines = fs
@@ -183,11 +165,13 @@ function verifyChecksums(outputDir) {
     const match = /^([a-f0-9]{64})\s+(.+)$/.exec(line);
     if (!match) fail(`Malformed SHA256SUMS line: ${line}`);
     const [, expected, name] = match;
+    if (!remaining.delete(name)) fail(`Unexpected or duplicate SHA256SUMS entry: ${name}`);
     const file = path.join(outputDir, name);
     assertFile(file, 'Checksummed artifact');
     const actual = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     if (actual !== expected) fail(`Checksum mismatch for ${name}`);
   }
+  if (remaining.size) fail(`Missing SHA256SUMS entries: ${[...remaining].join(', ')}`);
 }
 
 function commandExists(command) {
@@ -244,9 +228,14 @@ function smokeCommand(layout, skipSandbox) {
   return { command: layout.executable, args };
 }
 
-async function smokeTest(layout, { skipSandbox }) {
-  const smokeDir = path.join(SMOKE_ROOT, `${PLATFORM}-${layout.arch}`);
-  const serverBinary = path.join(layout.resources, 'server', SERVER_BINARY_NAME);
+async function smokeTest(layout, { skipSandbox, appImage }) {
+  const smokeDir = path.join(SMOKE_ROOT, `${PLATFORM}-${layout.arch}${appImage ? '-appimage' : ''}`);
+  // cleanupStaleServer ignores the random part of an AppImage mount name,
+  // but still requires the same parent, server path and smoke config.
+  const resources = appImage
+    ? path.join(process.env.TMPDIR || '/tmp', '.mount_AppImage', 'resources')
+    : layout.resources;
+  const serverBinary = path.join(resources, 'server', SERVER_BINARY_NAME);
   await cleanupStaleServer({
     userDataDir: smokeDir,
     binaryPath: serverBinary,
@@ -256,8 +245,9 @@ async function smokeTest(layout, { skipSandbox }) {
   fs.rmSync(smokeDir, { recursive: true, force: true });
   fs.mkdirSync(smokeDir, { recursive: true });
 
-  const { command, args } = smokeCommand(layout, skipSandbox);
-  console.log(`[verify] ${layout.arch}: packaged smoke test…`);
+  const executable = appImage ?? layout.executable;
+  const { command, args } = smokeCommand({ ...layout, executable }, skipSandbox);
+  console.log(`[verify] ${layout.arch}: launching ${executable} for smoke test…`);
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     timeout: 120_000,
@@ -325,6 +315,12 @@ export async function verify({ dir = false, output = DEFAULT_OUTPUT_DIR } = {}) 
   }
 
   const version = readWebVersion();
+  if (!dir) {
+    verifyChecksums(
+      outputDir,
+      arches.flatMap((arch) => packageNames(PLATFORM, arch, version.version))
+    );
+  }
   const results = [];
   const skipSandbox = PLATFORM === 'linux' && (process.env.CI === 'true' || !process.env.DISPLAY);
 
@@ -340,20 +336,20 @@ export async function verify({ dir = false, output = DEFAULT_OUTPUT_DIR } = {}) 
 
     if (PLATFORM === 'darwin') verifyMacInfoPlist(layout, version);
 
-    if (!dir) {
-      for (const artifact of expectedArtifacts(version, arch)) assertFile(path.join(outputDir, artifact), artifact);
-    }
-
     let smoke = null;
     if (canRunOnHost(arch)) {
       smoke = await smokeTest(layout, { skipSandbox });
+      if (PLATFORM === 'linux' && !dir) {
+        const [name] = packageNames(PLATFORM, arch, version.version);
+        const appImage = path.join(outputDir, name);
+        fs.accessSync(appImage, fs.constants.X_OK);
+        await smokeTest(layout, { skipSandbox, appImage });
+      }
     } else {
       console.warn(`[verify] ${arch}: cannot run on this host; structure/architecture verified only`);
     }
     results.push({ arch, smoke });
   }
-
-  if (!dir) verifyChecksums(outputDir);
 
   console.log('\n[verify] OK');
   return results;

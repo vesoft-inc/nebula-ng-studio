@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packageNames } from './artifacts.mjs';
 import { binaryExtension, expectedBinaryFormat, readBinaryArchitecture } from './binary-arch.mjs';
 import { versionInfo } from '../src/version.mjs';
 
@@ -38,10 +39,6 @@ const ELECTRON_ARCH_FLAG = {
   x64: '--x64',
 };
 const VERSION_PACKAGE = 'github.com/vesoft-inc/nebula-ng-studio/apps/server/pkg/version';
-const MAC_ARTIFACT_EXTENSIONS = ['.dmg', '.zip'];
-const WIN_ARTIFACT_EXTENSIONS = ['.exe', '.zip'];
-const LINUX_ARTIFACT_EXTENSIONS = ['.AppImage', '.deb', '.tar.gz'];
-
 const SERVER_BINARY = path.join(SERVER_BUILD_DIR, `studio${binaryExtension(PLATFORM)}`);
 
 function run(command, args, { cwd, env, shell = false } = {}) {
@@ -360,22 +357,7 @@ function runElectronBuilder(version, arch, { dir, outputDir }) {
   });
 }
 
-function artifactExtensions() {
-  if (PLATFORM === 'darwin') return MAC_ARTIFACT_EXTENSIONS;
-  if (PLATFORM === 'win32') return WIN_ARTIFACT_EXTENSIONS;
-  return LINUX_ARTIFACT_EXTENSIONS;
-}
-
-function writeChecksums(outputDir) {
-  if (!fs.existsSync(outputDir)) return;
-  const extensions = artifactExtensions();
-  const artifacts = fs
-    .readdirSync(outputDir)
-    .filter((name) => extensions.some((extension) => name.endsWith(extension)))
-    .filter((name) => !name.endsWith('.blockmap'))
-    .sort();
-  if (artifacts.length === 0) return;
-
+function writeChecksums(outputDir, artifacts) {
   const lines = artifacts.map((name) => {
     const hash = crypto
       .createHash('sha256')
@@ -386,15 +368,14 @@ function writeChecksums(outputDir) {
   fs.writeFileSync(path.join(outputDir, 'SHA256SUMS'), `${lines.join('\n')}\n`);
 }
 
-function printArtifacts(outputDir) {
+function printArtifacts(outputDir, artifacts) {
   console.log('\n[desktop] Artifacts:');
-  const extensions = artifactExtensions();
   const entries = fs.existsSync(outputDir)
     ? fs
         .readdirSync(outputDir)
         .filter(
           (name) =>
-            extensions.some((extension) => name.endsWith(extension)) ||
+            artifacts.includes(name) ||
             name === 'SHA256SUMS' ||
             name === 'mac-arm64' ||
             name === 'mac' ||
@@ -436,6 +417,7 @@ export async function build({ dir = false, skipWeb = false, arches, output = DEF
   }
 
   const version = versionInfo(readWebVersion());
+  const artifacts = dir ? [] : buildArches.flatMap((arch) => packageNames(PLATFORM, arch, version.version)).sort();
   if (!skipWeb) buildWeb(version.version);
 
   prepareOutput(outputDir);
@@ -448,8 +430,8 @@ export async function build({ dir = false, skipWeb = false, arches, output = DEF
     runElectronBuilder(version, arch, { dir, outputDir });
   }
 
-  writeChecksums(outputDir);
-  printArtifacts(outputDir);
+  if (!dir) writeChecksums(outputDir, artifacts);
+  printArtifacts(outputDir, artifacts);
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
