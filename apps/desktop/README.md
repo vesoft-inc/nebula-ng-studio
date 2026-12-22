@@ -186,8 +186,9 @@ A future macOS Developer ID release needs:
   `/api-studio/health/ready`, rotates server output, tears the process down with
   SIGTERM then SIGKILL, and reaps stale PIDs (PowerShell on Windows, `ps` elsewhere).
 - The renderer uses a persistent `persist:studio` session. External links open in the
-  default browser; new Electron windows are denied; only clipboard permissions are
-  granted.
+  default browser. Cross-origin redirects and new Electron windows are blocked. Only
+  the active Studio main frame can request sanitized clipboard writes. Clipboard reads
+  are denied.
 - `--smoke-test` starts the backend with a temporary data directory, renders `/login`,
   captures `smoke-login.png`, prints a `DESKTOP_SMOKE_RESULT` JSON line, and exits.
   `pnpm desktop:verify` uses this to validate a packaged build end to end.

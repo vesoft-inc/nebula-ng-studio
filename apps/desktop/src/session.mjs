@@ -1,66 +1,56 @@
-import { app, session, shell } from 'electron';
 import path from 'node:path';
-
-const ALLOWED_PERMISSIONS = new Set(['clipboard-read', 'clipboard-sanitized-write']);
 
 function sameOrigin(url, allowedOrigin) {
   if (!allowedOrigin) return false;
   try {
-    return new URL(url).origin === new URL(allowedOrigin).origin;
+    const parsed = new URL(url);
+    return ['http:', 'https:'].includes(parsed.protocol) && parsed.origin === new URL(allowedOrigin).origin;
   } catch {
     return false;
   }
 }
 
-function isExternalUrl(url) {
-  return /^(https?:|mailto:)/i.test(url);
-}
-
-function openExternal(url) {
-  if (isExternalUrl(url)) {
-    shell.openExternal(url).catch(() => {
-      // Opening an external link is best effort.
-    });
+export function hardenWebContents(contents, getServerOrigin, openExternal) {
+  function openLink(url) {
+    if (/^(https?:|mailto:)/i.test(url)) openExternal(url).catch(() => {});
   }
-}
 
-export function hardenWebContents(contents, getServerOrigin) {
   contents.setWindowOpenHandler(({ url }) => {
-    openExternal(url);
+    openLink(url);
     return { action: 'deny' };
   });
 
-  contents.on('will-navigate', (event, url) => {
-    const serverOrigin = getServerOrigin();
-    if (sameOrigin(url, serverOrigin)) return;
-    // The only local file navigation is the startup splash page, which is
-    // loaded before the backend origin exists.
-    if (!serverOrigin && url.startsWith('file://')) return;
+  // loadFile() loads the splash programmatically. Renderer navigations never need file access.
+  contents.on('will-navigate', (event) => {
+    if (sameOrigin(event.url, getServerOrigin())) return;
     event.preventDefault();
-    openExternal(url);
+    openLink(event.url);
   });
-
+  contents.on('will-redirect', (event) => {
+    if (!sameOrigin(event.url, getServerOrigin())) event.preventDefault();
+  });
   contents.on('will-attach-webview', (event) => event.preventDefault());
 }
 
-export function configureSession(partition) {
-  const appSession = session.fromPartition(partition);
-
-  appSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(ALLOWED_PERMISSIONS.has(permission));
+export function configureSession(appSession, getServerOrigin, downloadsDir) {
+  function allow(permission, details) {
+    return (
+      permission === 'clipboard-sanitized-write' &&
+      details.isMainFrame &&
+      sameOrigin(details.requestingUrl, getServerOrigin())
+    );
+  }
+  appSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    callback(allow(permission, details));
   });
-  appSession.setPermissionCheckHandler((_webContents, permission) => {
-    return ALLOWED_PERMISSIONS.has(permission);
+  appSession.setPermissionCheckHandler((_contents, permission, origin, details) => {
+    return sameOrigin(origin, getServerOrigin()) && allow(permission, details);
   });
 
-  // Let Electron's built-in save dialog handle CSV/JSON/PNG exports, but point
-  // it at ~/Downloads and keep the suggested filename.
   appSession.on('will-download', (_event, item) => {
     item.setSaveDialogOptions({
       title: 'Save File',
-      defaultPath: path.join(app.getPath('downloads'), item.getFilename()),
+      defaultPath: path.join(downloadsDir, item.getFilename()),
     });
   });
-
-  return appSession;
 }

@@ -234,7 +234,7 @@ async function restartBackend() {
 
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = createMainWindow({ userDataDir, show: true });
-    hardenWebContents(mainWindow.webContents, getServerOrigin);
+    hardenWebContents(mainWindow.webContents, getServerOrigin, shell.openExternal);
     await loadSplash(mainWindow, app.getAppPath());
   }
   await loadStudio(mainWindow, serverInfo.url);
@@ -304,7 +304,7 @@ function registerWindowLifecycle() {
     if (!targetUrl) return;
     try {
       mainWindow = createMainWindow({ userDataDir, show: true });
-      hardenWebContents(mainWindow.webContents, getServerOrigin);
+      hardenWebContents(mainWindow.webContents, getServerOrigin, shell.openExternal);
       await loadSplash(mainWindow, app.getAppPath());
       await loadStudio(mainWindow, targetUrl);
     } catch (error) {
@@ -339,8 +339,8 @@ async function boot() {
   const externalUrl = process.env.STUDIO_DESKTOP_URL?.trim();
   const window = createMainWindow({ userDataDir, show: !SMOKE });
   mainWindow = window;
-  configureSession('persist:studio');
-  hardenWebContents(window.webContents, getServerOrigin);
+  configureSession(window.webContents.session, getServerOrigin, app.getPath('downloads'));
+  hardenWebContents(window.webContents, getServerOrigin, shell.openExternal);
   buildApplicationMenu({
     isDev: !app.isPackaged,
     onOpenDataFolder: () => shell.openPath(userDataDir),
