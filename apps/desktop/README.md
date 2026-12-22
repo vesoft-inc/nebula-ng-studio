@@ -7,11 +7,11 @@ reachable NebulaGraph 5.x deployment without a separate Studio installation.
 
 ## Supported targets
 
-| Platform          | Artifacts                                   | Notes                                        |
-| ----------------- | ------------------------------------------- | -------------------------------------------- |
-| macOS arm64 / x64 | `.app`, `.dmg`, `.zip`                      | Ad-hoc signed, not notarized                 |
-| Windows x64       | NSIS `.exe`, `.zip`, `win-unpacked/`        | Unsigned; SmartScreen may warn               |
-| Linux x64         | `.AppImage`, `.deb`, `.tar.gz`, `linux-unpacked/` | Unsigned                              |
+| Platform          | Recommended packages | Notes                           |
+| ----------------- | -------------------- | ------------------------------- |
+| macOS arm64 / x64 | `.dmg`               | Ad-hoc signed, not notarized    |
+| Windows x64       | NSIS `.exe`, `.zip`  | Unsigned. SmartScreen may warn. |
+| Linux x64         | `.AppImage`, `.deb`  | Unsigned                        |
 
 `pnpm desktop:build` builds the host platform. On macOS it builds **both** arm64 and
 x64 by default. Windows and Linux builds are native because the Go server uses CGO
@@ -40,15 +40,24 @@ pnpm install
 pnpm desktop:build
 ```
 
-Outputs go to `apps/desktop/release/`:
+### Build outputs
 
-- macOS: `NebulaGraph-Studio-<version>-mac-{arm64,x64}.{dmg,zip}` and the corresponding
-  `mac-arm64/` / `mac/` app directories.
-- Windows: `NebulaGraph-Studio-<version>-win-x64.{exe,zip}` and `win-unpacked/`.
-- Linux: `NebulaGraph-Studio-<version>-linux-x64.{AppImage,deb,tar.gz}` and
-  `linux-unpacked/`.
+The build writes packages to `apps/desktop/release/`. The macOS ZIP and Linux
+tar archive are additional formats for manual extraction.
 
-Open/install:
+| Platform | Package filenames                                              |
+| -------- | -------------------------------------------------------------- |
+| macOS    | `NebulaGraph-Studio-<version>-mac-{arm64,x64}.{dmg,zip}`       |
+| Windows  | `NebulaGraph-Studio-<version>-win-x64.{exe,zip}`               |
+| Linux    | `NebulaGraph-Studio-<version>-linux-x64.{AppImage,deb,tar.gz}` |
+
+### Local build directories
+
+Keep `win-unpacked/` (Windows), `linux-unpacked/` (Linux), and the `.app` bundles in
+`mac-arm64/` and `mac/` (macOS) for local debugging and smoke tests. These are
+build intermediates. The desktop workflow excludes them from uploads.
+
+### Run or install
 
 ```bash
 # macOS
@@ -105,7 +114,7 @@ The cross-platform workflow is [`.github/workflows/desktop.yml`](../../.github/w
 - Windows x64 (installs MinGW-w64 for CGO when needed)
 - Linux x64 (xvfb for the smoke test)
 
-Each job uploads its installers and `SHA256SUMS` as a workflow artifact.
+Each job uploads its installers, archives, and `SHA256SUMS` as a workflow artifact.
 
 ## Development
 
@@ -124,11 +133,11 @@ The Vite dev server proxies `/api` to the Go server on `127.0.0.1:7001`.
 
 ## Runtime data
 
-| Platform | Data directory |
-| --- | --- |
-| macOS | `~/Library/Application Support/NebulaGraph Studio/` |
-| Windows | `%APPDATA%\NebulaGraph Studio\` |
-| Linux | `~/.config/NebulaGraph Studio/` |
+| Platform | Data directory                                      |
+| -------- | --------------------------------------------------- |
+| macOS    | `~/Library/Application Support/NebulaGraph Studio/` |
+| Windows  | `%APPDATA%\NebulaGraph Studio\`                     |
+| Linux    | `~/.config/NebulaGraph Studio/`                     |
 
 ```
 config.yaml          generated on every launch, owner-only
