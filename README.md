@@ -49,7 +49,10 @@ See [`deploy/linux-packages.md`](deploy/linux-packages.md) for native package in
 
 ### Desktop app
 
-Studio can also be packaged as a self-contained desktop app that runs the Studio server locally:
+The desktop app runs the Studio server locally. Choose your platform under **Desktop Downloads**
+in [GitHub Releases](https://github.com/vesoft-inc/nebula-ng-studio/releases). Each package has a matching `.sha256` file.
+
+To build the desktop app from source, run the following commands on the target platform.
 
 ```bash
 pnpm install

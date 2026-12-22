@@ -5,6 +5,13 @@ application is not a thin shell around a remote site: the bundled Go Studio serv
 serves the frontend **and** exposes `/api-studio`, so the desktop app works with any
 reachable NebulaGraph 5.x deployment without a separate Studio installation.
 
+## Downloads
+
+Choose a package from **Desktop Downloads** in [GitHub Releases](https://github.com/vesoft-inc/nebula-ng-studio/releases).
+Each link points to a specific release tag. Download the matching `.sha256` file from
+**Assets** to verify the package. On Linux, run `sha256sum --check *-linux-x64.AppImage.sha256`
+in the download directory before making the AppImage executable.
+
 ## Supported targets
 
 | Platform          | Packages            | Notes                           |
@@ -119,7 +126,13 @@ The cross-platform workflow is [`.github/workflows/desktop.yml`](../../.github/w
 - Windows x64 (installs MinGW-w64 for CGO when needed)
 - Linux x64 (FUSE for the AppImage and Xvfb for both smoke tests)
 
-Each job uploads its installers, archives, and `SHA256SUMS` as a workflow artifact.
+Each job uploads its packages and `SHA256SUMS` as a workflow artifact.
+
+The [Studio release workflow](../../.github/workflows/release.yml) calls the same
+jobs at the selected commit. It checks the three platform manifests separately and
+stages the five packages with individual `.sha256` files alongside the server assets.
+The release draft lists the five direct download links above the changelog. Public
+links become available when a maintainer publishes the draft.
 
 ## Development
 

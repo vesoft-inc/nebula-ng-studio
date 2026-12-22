@@ -4,8 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { packageNames } from '../scripts/artifacts.mjs';
-import { verifyChecksums } from '../scripts/verify.mjs';
+import { packageNames, verifyChecksums } from '../scripts/artifacts.mjs';
 
 test('desktop distribution contains exactly five versioned packages', () => {
   const version = '5.4.0-rc.1';

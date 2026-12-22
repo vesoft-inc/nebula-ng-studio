@@ -48,6 +48,12 @@ a screenshot. A missing Web entry script must fail the test. Verify a full
 restart separately from a window reopen. The [server session](STUDIO-SERVER.md)
 ends when the bundled process exits. See the [desktop guide](../../apps/desktop/README.md).
 
+Run `pnpm test:release-policy` for desktop download links and release staging.
+The release candidate must include five desktop packages and their five individual
+SHA-256 files in addition to the twelve Linux server assets. Check that the draft
+links use the selected tag and point to the attached files. Targets predating the
+desktop app retain the server-only manifest.
+
 ## Browser regression
 
 Run `pnpm build:server`, `pnpm test:e2e:install` and `pnpm test:e2e:server` to check the production login page. Playwright starts two local Go Server processes on ports 4176 and 4177. Both serve the same staged Web build from `apps/server/assets/public`, one at the root and one under `/studio`. The [login regression](../../e2e/server/login.spec.ts) checks the browser's module and stylesheet responses and waits for the form to render. It requires no Graphd credentials.

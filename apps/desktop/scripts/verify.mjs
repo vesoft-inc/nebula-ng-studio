@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanupStaleServer } from '../src/server/manager.mjs';
 import { versionInfo } from '../src/version.mjs';
-import { packageNames } from './artifacts.mjs';
+import { packageNames, verifyChecksums } from './artifacts.mjs';
 import { binaryExtension, expectedBinaryFormat, readBinaryArchitecture } from './binary-arch.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -148,30 +147,6 @@ function verifyBinary(file, expectedArch, label) {
     fail(`${label} has arch ${info.arch}, expected ${expectedArch}: ${file}`);
   }
   return info;
-}
-
-export function verifyChecksums(outputDir, artifacts) {
-  const remaining = new Set(artifacts);
-  const checksumFile = path.join(outputDir, 'SHA256SUMS');
-  assertFile(checksumFile, 'SHA256SUMS');
-  const lines = fs
-    .readFileSync(checksumFile, 'utf8')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length === 0) fail('SHA256SUMS is empty');
-
-  for (const line of lines) {
-    const match = /^([a-f0-9]{64})\s+(.+)$/.exec(line);
-    if (!match) fail(`Malformed SHA256SUMS line: ${line}`);
-    const [, expected, name] = match;
-    if (!remaining.delete(name)) fail(`Unexpected or duplicate SHA256SUMS entry: ${name}`);
-    const file = path.join(outputDir, name);
-    assertFile(file, 'Checksummed artifact');
-    const actual = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-    if (actual !== expected) fail(`Checksum mismatch for ${name}`);
-  }
-  if (remaining.size) fail(`Missing SHA256SUMS entries: ${[...remaining].join(', ')}`);
 }
 
 function commandExists(command) {

@@ -1,6 +1,12 @@
 name: Desktop
 
 on:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        description: Exact Studio commit selected by the release workflow
+        required: true
+        type: string
   workflow_dispatch:
   pull_request:
     paths:
@@ -29,7 +35,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  group: desktop-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -58,6 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.checkout_ref || github.sha }}
           persist-credentials: false
 
       - uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
@@ -107,10 +114,12 @@ jobs:
         run: xvfb-run -a pnpm desktop:verify
 
       - name: Upload desktop artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: desktop-${{ matrix.platform }}
           if-no-files-found: error
+          compression-level: 0
+          overwrite: true
           retention-days: 7
           path: |
             apps/desktop/release/*-mac-*.dmg
