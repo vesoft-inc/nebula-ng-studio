@@ -100,6 +100,32 @@ export function parseArchList(value) {
   return [...new Set(arches)];
 }
 
+function contains(parent, child) {
+  const relative = path.relative(parent, child);
+  return !path.isAbsolute(relative) && relative.split(path.sep)[0] !== '..';
+}
+
+function resolveOutput(value) {
+  if (!value.trim()) throw new Error('--output requires a non-empty directory');
+  const dir = path.resolve(value);
+  if (
+    [REPO_ROOT, process.cwd(), SERVER_BUILD_DIR].some((target) => contains(dir, target)) ||
+    contains(SERVER_BUILD_DIR, dir)
+  ) {
+    throw new Error(`Refusing to overwrite a working directory: ${dir}`);
+  }
+  return dir;
+}
+
+export function prepareOutput(value) {
+  const dir = resolveOutput(value);
+  // Only the package-owned release directory can be replaced automatically.
+  if (dir === DEFAULT_OUTPUT_DIR) fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  if (fs.readdirSync(dir).length) throw new Error(`Choose an empty --output directory: ${dir}`);
+  return dir;
+}
+
 export function parseArgs(argv) {
   const options = {
     dir: false,
@@ -120,10 +146,10 @@ export function parseArgs(argv) {
       const value = argv[index + 1];
       if (!value) throw new Error(`${arg} requires a value`);
       if (arg === '--arch') options.arches = parseArchList(value);
-      else options.output = path.resolve(value);
+      else options.output = resolveOutput(value);
       index += 1;
     } else if (arg.startsWith('--arch=')) options.arches = parseArchList(arg.slice('--arch='.length));
-    else if (arg.startsWith('--output=')) options.output = path.resolve(arg.slice('--output='.length));
+    else if (arg.startsWith('--output=')) options.output = resolveOutput(arg.slice('--output='.length));
     else throw new Error(`Unknown argument: ${arg}`);
   }
 
@@ -398,7 +424,7 @@ export async function build({ dir = false, skipWeb = false, arches, output = DEF
   assertToolchain();
   ensureElectron();
 
-  const outputDir = path.resolve(output);
+  const outputDir = resolveOutput(output);
   const buildArches = arches?.length ? arches : defaultArches();
   for (const arch of buildArches) assertArchBuildable(arch);
 
@@ -412,10 +438,9 @@ export async function build({ dir = false, skipWeb = false, arches, output = DEF
   const version = versionInfo(readWebVersion());
   if (!skipWeb) buildWeb(version.version);
 
+  prepareOutput(outputDir);
   fs.rmSync(SERVER_BUILD_DIR, { recursive: true, force: true });
   fs.mkdirSync(SERVER_BUILD_DIR, { recursive: true });
-  fs.rmSync(outputDir, { recursive: true, force: true });
-  fs.mkdirSync(outputDir, { recursive: true });
 
   for (const arch of buildArches) {
     buildServer(version.version, arch);

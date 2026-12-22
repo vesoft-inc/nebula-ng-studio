@@ -88,7 +88,9 @@ node apps/desktop/scripts/build.mjs --force               # rebuild while the ap
 
 `STUDIO_DESKTOP_SKIP_WEB=1` is the environment-variable form of `--skip-web`.
 `pnpm desktop:build` refuses to overwrite `release/` while NebulaGraph Studio is
-running; quit the app or use `--output`.
+running. Quit the app or use `--output` with a new or empty directory. Only the default
+`release/` directory is cleared during a rebuild. `--force` does not permit clearing
+a custom directory.
 
 ## Verification
 
