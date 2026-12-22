@@ -56,7 +56,7 @@ The [advisory browser workflow](../../.github/workflows/browser-regression.yml) 
 
 - Match fixture responses to the identity and resource in the actual request. Delay selected responses to exercise cancellation, session changes and recovery.
 - Verify saved data through a fresh read after navigation or reload. Use the live suite to check real persistence independently of the fixture.
-- Drive the canvas with mouse input. Assert the rendered result using geometry, opacity or decoded image pixels so the test detects a wrong layout, missing entity or blank export.
+- Drive the canvas with mouse input. For SVG edges, wait for the screen geometry to settle after automatic fitting and hit-test the path before clicking. Assert the rendered result using geometry, opacity or decoded image pixels so the test detects a wrong layout, missing entity or blank export.
 
 Run `pnpm test:e2e:live` separately against English-language test deployments. Missing configuration reports the affected scenarios as skipped. Live tracing, screenshots and video are disabled.
 

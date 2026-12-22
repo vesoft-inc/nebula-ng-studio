@@ -181,16 +181,30 @@ export async function openTypeOnCanvas(page: Page, entity: 'node' | 'edge') {
   await expect(path).toBeAttached();
   const name = page.getByRole('textbox', { name: 'Edge Type Name' });
   await expect(async () => {
-    const point = await path.evaluate((element) => {
+    const point = await path.evaluate(async (element) => {
       const line = element as unknown as SVGPathElement;
-      const matrix = line.getScreenCTM()!;
+      // A click during React Flow's initial fit can interrupt the animation and
+      // leave the edge underneath the Add button. Wait for stable screen geometry.
+      const before = line.getBoundingClientRect();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const after = line.getBoundingClientRect();
+      if (
+        before.x !== after.x ||
+        before.y !== after.y ||
+        before.width !== after.width ||
+        before.height !== after.height
+      ) {
+        return null;
+      }
+      const matrix = line.getScreenCTM();
+      if (!matrix) return null;
       for (const fraction of [0.3, 0.7, 0.4, 0.6]) {
         const { x, y } = line.getPointAtLength(line.getTotalLength() * fraction).matrixTransform(matrix);
         if (document.elementFromPoint(x, y) === element) return { x, y };
       }
       return null;
     });
-    expect(point, 'an unobscured point on the rendered edge').not.toBeNull();
+    expect(point, 'a stable, unobscured point on the rendered edge').not.toBeNull();
     await page.mouse.click(point!.x, point!.y);
     await expect(name).toHaveValue('WorksAt', { timeout: 350 });
   }).toPass({ timeout: 7500 });
