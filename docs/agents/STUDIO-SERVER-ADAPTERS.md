@@ -2,7 +2,7 @@
 
 This guide covers the TypeScript service adapters. Backend implementation constraints belong to [Studio Server](STUDIO-SERVER.md).
 
-The sole entry is `@vesoft-inc/studio-ui/adapters/studio-server`. [Factories and Options](../../packages/studio-ui/src/adapters/studio-server/index.ts) implement public domain services without runtime UI imports. Axios is an optional peer for this entry; other entries import neither its types nor its code.
+The sole entry is `@nebula-contrib/studio-ui/adapters/studio-server`. [Factories and Options](../../packages/studio-ui/src/adapters/studio-server/index.ts) implement public domain services without runtime UI imports. Axios is an optional peer for this entry; other entries import neither its types nor its code.
 
 | Factory                                | Protocol and optional capabilities                                                                         |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -22,7 +22,7 @@ Studio Server may return a business error with HTTP 404. Returning that response
 
 ```ts
 import axios from 'axios';
-import { JSONBig } from '@vesoft-inc/studio-core/graph';
+import { JSONBig } from '@nebula-contrib/studio-core/graph';
 
 // Keep this client stable within the host session; configure authentication and errors here.
 const http = axios.create({

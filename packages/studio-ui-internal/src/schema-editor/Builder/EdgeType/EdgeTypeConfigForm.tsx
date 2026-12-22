@@ -23,7 +23,7 @@ import {
   useFormContext,
   useFieldArray,
 } from 'react-hook-form-mui';
-import { EdgeDirectionType, MultiEdgeKeyMode, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { EdgeDirectionType, MultiEdgeKeyMode, PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 import { useTranslation } from 'react-i18next';
 import { usePopupState, bindFocus, bindPopover } from 'material-ui-popup-state/hooks';
 import { observer } from 'mobx-react-lite';

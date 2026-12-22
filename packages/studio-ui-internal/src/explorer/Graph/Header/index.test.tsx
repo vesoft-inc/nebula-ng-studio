@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NodeObject } from '@vesoft-inc/force-graph';
+import type { NodeObject } from '@nebula-contrib/force-graph';
 import { UiProvider } from '../../../provider';
 import { GraphWorkspaceStore } from '../../../graph/stores/workspace';
 import type { TwoGraphStore } from '../../../graph/stores/two-graph';

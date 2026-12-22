@@ -1,5 +1,5 @@
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
-import { PageLoading } from '@vesoft-inc/studio-ui-internal';
+import { PageLoading } from '@nebula-contrib/studio-ui-internal';
 import { routeTree } from '../routeTree.gen';
 import { PageError } from './PageError';
 import { bindSessionLifecycle } from './session';

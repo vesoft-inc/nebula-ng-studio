@@ -1,6 +1,6 @@
 import { observable } from 'mobx';
 import cloneDeep from 'lodash/cloneDeep';
-import type { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import type { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import type { SnapshotPayload } from '../../contracts/snapshot';
 import type { GraphRuntimeState } from './types';
 

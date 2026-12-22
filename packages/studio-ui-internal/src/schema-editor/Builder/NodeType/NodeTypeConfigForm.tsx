@@ -17,7 +17,7 @@ import {
 } from '@mui/material';
 import { AutocompleteElement, TextFieldElement, useWatch, useFieldArray, useFormContext } from 'react-hook-form-mui';
 import { useTranslation } from 'react-i18next';
-import { PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 import { usePopupState, bindFocus, bindPopover } from 'material-ui-popup-state/hooks';
 import { observer } from 'mobx-react-lite';
 import { CloseFilled, AddFilled, HelpCircleOutline } from '@vesoft-inc/icons';

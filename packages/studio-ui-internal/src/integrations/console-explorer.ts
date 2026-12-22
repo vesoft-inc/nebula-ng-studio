@@ -1,4 +1,4 @@
-import { HttpResCode } from '@vesoft-inc/studio-core/contracts';
+import { HttpResCode } from '@nebula-contrib/studio-core/contracts';
 import { type ConsoleResult } from '../console/types';
 import type ConsoleController from '../console/ConsoleController';
 import { buildHandoffPayload, buildSnapshotName, ensureSnapshotSchemaPath, pickGraphType } from '../console/handoff';

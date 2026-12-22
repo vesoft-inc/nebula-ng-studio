@@ -5,16 +5,16 @@
 Run behavior tests and `lint:types` for the changed domain and affected hosts. For package entry or dependency changes, check all three packages from source before building, then check the artifacts.
 
 ```sh
-pnpm --filter @vesoft-inc/studio-core check:boundaries
-pnpm --filter @vesoft-inc/studio-ui-internal check:boundaries
-pnpm --filter @vesoft-inc/studio-ui check:boundaries
+pnpm --filter @nebula-contrib/studio-core check:boundaries
+pnpm --filter @nebula-contrib/studio-ui-internal check:boundaries
+pnpm --filter @nebula-contrib/studio-ui check:boundaries
 
 # Turbo builds core/graph engine → internal → public UI.
 pnpm build:studio-ui
-pnpm --filter @vesoft-inc/studio-core check:boundaries --dist
-pnpm --filter @vesoft-inc/studio-ui-internal check:boundaries --dist
-pnpm --filter @vesoft-inc/studio-ui check:boundaries --dist
-pnpm --filter @vesoft-inc/studio-ui check:api
+pnpm --filter @nebula-contrib/studio-core check:boundaries --dist
+pnpm --filter @nebula-contrib/studio-ui-internal check:boundaries --dist
+pnpm --filter @nebula-contrib/studio-ui check:boundaries --dist
+pnpm --filter @nebula-contrib/studio-ui check:api
 ```
 
 Public API changes update `package.json.exports`, `public-api.json`, TSDoc, and the owning guide. Regenerate declarations before `update:api`, review the report, then run `check:api`. Do not edit reports manually; CI does not accept changes automatically.
@@ -86,6 +86,12 @@ In a configured test deployment, run `pnpm test:e2e:live -g 'round-trips comment
 Web `pnpm dev` starts only the frontend and proxies `/api` to `127.0.0.1:7001`; run `pnpm dev:server` separately. `/api-studio/health` confirms only Server availability; Server establishes the Graphd connection. GUI `pnpm dev:gui` uses its own protocol and GUI_API_TARGET.
 
 See [CONTRIBUTING](../../CONTRIBUTING.md) for Go tests, scratch-directory generation with pinned goctl, mockgen, and optional Graphd integration. Handlers contain manual customizations; never overwrite them through in-place regeneration. Delivery/version changes run `pnpm test:release-policy`.
+
+## Manual npm release
+
+After the package checks above, run `node scripts/studio-ui-release.mjs pack dist/studio-ui-npm`. To publish, run `node scripts/studio-ui-release.mjs publish dist/studio-ui-npm`. Prereleases normally use `next`.
+
+[npm scans](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/) can delay availability. The script polls for up to 15 minutes of wait time per accepted upload and checks Core integrity before publishing UI. A `0.0.0-stage` placeholder does not confirm availability. If the wait expires, check the package version on npm. Once the requested version is visible, rerun the publish command with the same tarballs. Matching versions are skipped.
 
 ## Documentation
 

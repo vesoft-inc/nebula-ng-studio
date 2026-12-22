@@ -9,7 +9,7 @@ import {
   makeRoundPosition,
   NODE_AREA,
 } from '../utils/base/index';
-import type { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import type { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import { v5 as uuidv5 } from 'uuid';
 
 import { IRules, ColorPicker, Pointer, DisplayedPropertyItem, ConditionFilter } from '../types/explorer';
@@ -30,15 +30,20 @@ import { isNullLike } from '../utils/base/dml';
 import { convertBigNumberToString, getDirection, getPathPattern, parseValueByPropertyType } from '../utils/helpers';
 import type { GraphWorkspaceStore } from './workspace';
 import VertexFilterStore, { VertexFilterDisplay } from './vertexFilter';
-import { DescNodeTypeResult, EdgeDirectionType, GQLResult, GraphEntityType } from '@vesoft-inc/studio-core/contracts';
+import {
+  DescNodeTypeResult,
+  EdgeDirectionType,
+  GQLResult,
+  GraphEntityType,
+} from '@nebula-contrib/studio-core/contracts';
 import { downloadCSVFiles } from '../../shared/download';
-import { extractEdgeByEdgeTypeName } from '@vesoft-inc/studio-core/graph';
+import { extractEdgeByEdgeTypeName } from '@nebula-contrib/studio-core/graph';
 import { ALL_EDGE_TYPE_KEY, GraphLayoutType, PathFilterType, PathType } from '../constants';
 import layouts from '../utils/layouts';
 import type { QueryExecutor } from '../../shared/query';
 import type { ModalStore } from '../../shared/Modal/index';
 import { Settings4GraphStore } from '../../shared/Settings/constants';
-import { RequestQueue } from '@vesoft-inc/studio-core/request';
+import { RequestQueue } from '@nebula-contrib/studio-core/request';
 
 const ORIGIN_HISTORY_STATE: GraphHistoryFrame = {
   nodes: [],

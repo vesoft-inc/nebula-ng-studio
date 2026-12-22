@@ -1,5 +1,5 @@
 export { LINE_STYLE, ToolNodeColor } from '../shared/styles';
-import type { GraphType, GraphItem, GraphTypeElement, DescTypeItemResult } from '@vesoft-inc/studio-core/contracts';
+import type { GraphType, GraphItem, GraphTypeElement, DescTypeItemResult } from '@nebula-contrib/studio-core/contracts';
 export type {
   ISchemaItem,
   NebulaSchema,
@@ -12,12 +12,12 @@ export type {
   DescEdgeTypeResult,
   IGraphIndex,
   IGraphStats,
-} from '@vesoft-inc/studio-core/contracts';
-export type { RawGraphTypeDescription as DescGraphTypeResult } from '@vesoft-inc/studio-core/contracts';
-export { EdgeStatsEntryName, NodeStatsEntryName } from '@vesoft-inc/studio-core/contracts';
+} from '@nebula-contrib/studio-core/contracts';
+export type { RawGraphTypeDescription as DescGraphTypeResult } from '@nebula-contrib/studio-core/contracts';
+export { EdgeStatsEntryName, NodeStatsEntryName } from '@nebula-contrib/studio-core/contracts';
 import { LINE_STYLE } from '../shared/styles';
-import { createUuid } from '@vesoft-inc/studio-core';
-import { EdgeDirectionType, MultiEdgeKeyMode, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { createUuid } from '@nebula-contrib/studio-core';
+import { EdgeDirectionType, MultiEdgeKeyMode, PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 import { SchemaItemType, VisualEditorType } from '../shared/constants';
 
 export const idSymbol = Symbol('id');

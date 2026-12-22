@@ -1,6 +1,6 @@
-import type { ExplorerServices } from '@vesoft-inc/studio-ui-internal/explorer/model';
-import { EXPLORER_DEFAULT_SETTINGS } from '@vesoft-inc/studio-ui-internal/settings';
-import { createStudioServerExplorerServices } from '@vesoft-inc/studio-ui/adapters/studio-server';
+import type { ExplorerServices } from '@nebula-contrib/studio-ui-internal/explorer/model';
+import { EXPLORER_DEFAULT_SETTINGS } from '@nebula-contrib/studio-ui-internal/settings';
+import { createStudioServerExplorerServices } from '@nebula-contrib/studio-ui/adapters/studio-server';
 import { execGql } from './nebula';
 import { fetcher, backgroundFetcher } from './fetcher';
 import { inSession, sessionRequests } from './sessionRequests';

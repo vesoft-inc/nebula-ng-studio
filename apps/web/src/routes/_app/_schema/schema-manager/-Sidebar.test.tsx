@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { UiProvider } from '@vesoft-inc/studio-ui-internal/provider';
-import { SchemaController } from '@vesoft-inc/studio-ui-internal/schema/model';
-import { SchemaProvider } from '@vesoft-inc/studio-ui-internal/schema';
+import { UiProvider } from '@nebula-contrib/studio-ui-internal/provider';
+import { SchemaController } from '@nebula-contrib/studio-ui-internal/schema/model';
+import { SchemaProvider } from '@nebula-contrib/studio-ui-internal/schema';
 import { RouterProvider } from '@tanstack/react-router';
 import { createTestRouter } from '@studio/test-support/router';
 import { commonStore } from '@studio/app/session';

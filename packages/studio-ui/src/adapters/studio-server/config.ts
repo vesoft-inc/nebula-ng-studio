@@ -1,5 +1,5 @@
 import type { AxiosInstance } from 'axios';
-import { HttpResCode, HTTP_CANCEL_CODE, type ServerResponse } from '@vesoft-inc/studio-core/contracts';
+import { HttpResCode, HTTP_CANCEL_CODE, type ServerResponse } from '@nebula-contrib/studio-core/contracts';
 import type { QueryOptions } from '../../services';
 import { requestConfig, response } from './request';
 

@@ -1,4 +1,4 @@
-# @vesoft-inc/force-graph
+# @nebula-contrib/force-graph
 
 This private workspace package is a modified fork of
 [`vasturiano/force-graph`](https://github.com/vasturiano/force-graph).

@@ -1,5 +1,5 @@
 import { RawEntityType, type GraphEdgeValue } from '../../contracts/graph';
-import { getGraphEdgeId } from '@vesoft-inc/studio-core/graph';
+import { getGraphEdgeId } from '@nebula-contrib/studio-core/graph';
 
 type SerializedGraphEdgeValue = Omit<GraphEdgeValue, 'isDirected'> & { isDirected?: boolean };
 

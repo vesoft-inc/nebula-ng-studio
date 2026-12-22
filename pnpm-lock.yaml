@@ -106,10 +106,10 @@ importers:
       '@vesoft-inc/icons':
         specifier: ^2.3.0
         version: 2.3.0(@emotion/react@11.14.0(@types/react@19.2.7)(react@19.1.0))(@emotion/styled@11.14.0(@emotion/react@11.14.0(@types/react@19.2.7)(react@19.1.0))(@types/react@19.2.7)(react@19.1.0))(@types/react@19.2.7)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
-      '@vesoft-inc/studio-core':
+      '@nebula-contrib/studio-core':
         specifier: workspace:*
         version: link:../../packages/studio-core
-      '@vesoft-inc/studio-ui-internal':
+      '@nebula-contrib/studio-ui-internal':
         specifier: workspace:*
         version: link:../../packages/studio-ui-internal
       axios:
@@ -218,19 +218,19 @@ importers:
       '@tanstack/react-router':
         specifier: 1.170.46
         version: 1.170.46(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
-      '@vesoft-inc/force-graph':
+      '@nebula-contrib/force-graph':
         specifier: workspace:*
         version: link:../../packages/force-graph
       '@vesoft-inc/icons':
         specifier: ^2.3.0
         version: 2.3.0(@emotion/react@11.14.0(@types/react@19.2.7)(react@19.1.0))(@emotion/styled@11.14.0(@emotion/react@11.14.0(@types/react@19.2.7)(react@19.1.0))(@types/react@19.2.7)(react@19.1.0))(@types/react@19.2.7)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
-      '@vesoft-inc/studio-core':
+      '@nebula-contrib/studio-core':
         specifier: workspace:*
         version: link:../../packages/studio-core
-      '@vesoft-inc/studio-ui':
+      '@nebula-contrib/studio-ui':
         specifier: workspace:*
         version: link:../../packages/studio-ui
-      '@vesoft-inc/studio-ui-internal':
+      '@nebula-contrib/studio-ui-internal':
         specifier: workspace:*
         version: link:../../packages/studio-ui-internal
       '@xyflow/react':
@@ -533,7 +533,7 @@ importers:
       '@vesoft-inc/icons':
         specifier: ^2.3.0
         version: 2.3.0(@emotion/react@11.14.0(@types/react@19.2.7)(react@19.1.0))(@emotion/styled@11.14.0(@emotion/react@11.14.0(@types/react@19.2.7)(react@19.1.0))(@types/react@19.2.7)(react@19.1.0))(@types/react@19.2.7)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
-      '@vesoft-inc/studio-core':
+      '@nebula-contrib/studio-core':
         specifier: workspace:*
         version: link:../studio-core
       '@xyflow/react':
@@ -717,10 +717,10 @@ importers:
       '@types/uuid':
         specifier: ^8.3.4
         version: 8.3.4
-      '@vesoft-inc/force-graph':
+      '@nebula-contrib/force-graph':
         specifier: workspace:*
         version: link:../force-graph
-      '@vesoft-inc/studio-ui-internal':
+      '@nebula-contrib/studio-ui-internal':
         specifier: workspace:*
         version: link:../studio-ui-internal
       '@vitejs/plugin-react-swc':
@@ -786,13 +786,13 @@ importers:
       '@mui/utils':
         specifier: ^7.1.1
         version: 7.3.3(@types/react@19.2.7)(react@19.1.0)
-      '@vesoft-inc/force-graph':
+      '@nebula-contrib/force-graph':
         specifier: workspace:*
         version: link:../force-graph
       '@vesoft-inc/icons':
         specifier: ^2.3.0
         version: 2.3.0(@emotion/react@11.14.0(@types/react@19.2.7)(react@19.1.0))(@emotion/styled@11.14.0(@emotion/react@11.14.0(@types/react@19.2.7)(react@19.1.0))(@types/react@19.2.7)(react@19.1.0))(@types/react@19.2.7)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
-      '@vesoft-inc/studio-core':
+      '@nebula-contrib/studio-core':
         specifier: workspace:*
         version: link:../studio-core
       '@xyflow/react':

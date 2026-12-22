@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { useMatches, useNavigate } from '@tanstack/react-router';
-import { SchemaTree, generateTreeNodeKey, useSchemaTreeBindings } from '@vesoft-inc/studio-ui-internal/schema';
-import { SchemaItemType } from '@vesoft-inc/studio-ui-internal/utilities';
+import { SchemaTree, generateTreeNodeKey, useSchemaTreeBindings } from '@nebula-contrib/studio-ui-internal/schema';
+import { SchemaItemType } from '@nebula-contrib/studio-ui-internal/utilities';
 import { commonStore, schemaStore } from '@studio/app/session';
 import { routePaths } from '@studio/app/paths';
 

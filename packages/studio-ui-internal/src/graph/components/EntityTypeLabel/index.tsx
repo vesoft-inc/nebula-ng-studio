@@ -1,5 +1,5 @@
 import { RawEntityType } from '../../types/index';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import { Chip, Typography, type ChipProps, type TypographyProps } from '@mui/material';
 
 interface IProps {

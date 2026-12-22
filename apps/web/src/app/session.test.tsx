@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { HttpResCode } from '@vesoft-inc/studio-core/contracts';
+import { HttpResCode } from '@nebula-contrib/studio-core/contracts';
 import { createStudioRouter } from './router';
 import { commonStore, consoleStore, schemaStore, iconGroupStore, modalStore } from './session';
 import { fetcher } from '@studio/services/fetcher';
 import { sessionRequests } from '@studio/services/sessionRequests';
 import { loginReturnPath, toBrowserPath } from './paths';
 import { App } from './App';
-import type { IUserInfo } from '@vesoft-inc/studio-ui-internal/schema/types';
+import type { IUserInfo } from '@nebula-contrib/studio-ui-internal/schema/types';
 import type { ReactNode } from 'react';
 
 vi.mock('../routeTree.gen', async () => {
@@ -21,7 +21,7 @@ vi.mock('../routeTree.gen', async () => {
   };
 });
 vi.mock('./AppProviders', () => ({ AppProviders: ({ children }: { children: ReactNode }) => children }));
-vi.mock('@vesoft-inc/studio-ui-internal/modal', async (original) => ({
+vi.mock('@nebula-contrib/studio-ui-internal/modal', async (original) => ({
   ...(await original<object>()),
   GlobalModal: () => null,
 }));

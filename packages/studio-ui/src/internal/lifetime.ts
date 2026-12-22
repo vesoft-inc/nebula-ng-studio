@@ -1,4 +1,4 @@
-import { mergeAbortSignals } from '@vesoft-inc/studio-core/request';
+import { mergeAbortSignals } from '@nebula-contrib/studio-core/request';
 import type { QueryOptions } from '../services';
 
 export class Lifetime {

@@ -1,5 +1,5 @@
 import { RouterProvider, type AnyRouter } from '@tanstack/react-router';
-import { GlobalModal } from '@vesoft-inc/studio-ui-internal/modal';
+import { GlobalModal } from '@nebula-contrib/studio-ui-internal/modal';
 import { AppProviders } from './AppProviders';
 import { modalStore } from './session';
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cloneDeep } from 'lodash';
 import { IEdgeTypeItem, INodeTypeItem, IProperty } from '../../../schema/types';
-import { MultiEdgeKeyMode, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { MultiEdgeKeyMode, PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 import { getEdgeTypeFormValues, getNodeTypeFormValues, getPropertyModel } from '../formValues';
 import {
   generateAlterGraphTypeGQL,
@@ -11,7 +11,7 @@ import {
   PropertyNameConflictError,
   UnloadedPropertyCommentError,
 } from './util';
-import { readGraphTypeComments } from '@vesoft-inc/studio-core/graph';
+import { readGraphTypeComments } from '@nebula-contrib/studio-core/graph';
 
 const createGraphType = (nodeTypeList: INodeTypeItem[], edgeTypeList: IEdgeTypeItem[] = []) =>
   generateCreateGraphTypeGQL({ graphTypeName: 'people', nodeTypeList, edgeTypeList });

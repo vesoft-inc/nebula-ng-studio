@@ -3,9 +3,9 @@ import {
   SchemaEditorWorkbench as InternalEditor,
   SchemaEditorProvider,
   SketchList as InternalSketchList,
-} from '@vesoft-inc/studio-ui-internal/schema-editor';
-import { SchemaEditorController } from '@vesoft-inc/studio-ui-internal/schema-editor/model';
-import { GraphTypeBuildMode } from '@vesoft-inc/studio-ui-internal/schema/types';
+} from '@nebula-contrib/studio-ui-internal/schema-editor';
+import { SchemaEditorController } from '@nebula-contrib/studio-ui-internal/schema-editor/model';
+import { GraphTypeBuildMode } from '@nebula-contrib/studio-ui-internal/schema/types';
 import { useStudioScope } from './provider';
 import { requireService, useWorkbench } from './internal/hooks';
 import { acquireEditor } from './internal/schema';

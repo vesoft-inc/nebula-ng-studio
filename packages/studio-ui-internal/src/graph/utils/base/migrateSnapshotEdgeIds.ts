@@ -1,4 +1,4 @@
-import type { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import type { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
 export { migrateSnapshotEdgeIds } from '../../snapshot/migrateEdgeIds';
 

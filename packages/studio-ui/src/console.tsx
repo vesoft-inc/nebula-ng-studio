@@ -1,9 +1,9 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { ConsoleController, ConsoleWorkbench as InternalConsole } from '@vesoft-inc/studio-ui-internal/console';
-import { ensureExplorerSnapshot } from '@vesoft-inc/studio-ui-internal/integrations/console-explorer';
-import { useModal } from '@vesoft-inc/studio-ui-internal/modal';
+import { ConsoleController, ConsoleWorkbench as InternalConsole } from '@nebula-contrib/studio-ui-internal/console';
+import { ensureExplorerSnapshot } from '@nebula-contrib/studio-ui-internal/integrations/console-explorer';
+import { useModal } from '@nebula-contrib/studio-ui-internal/modal';
 import { useTranslation } from 'react-i18next';
-import { mergeAbortSignals } from '@vesoft-inc/studio-core/request';
+import { mergeAbortSignals } from '@nebula-contrib/studio-core/request';
 import { useStudioScope } from './provider';
 import { requireService, useWorkbench } from './internal/hooks';
 import { bindConsole, bindExplorer } from './internal/adapters';
@@ -11,7 +11,7 @@ import { acquireSchema } from './internal/schema';
 import { Resources } from './internal/resources';
 import { WorkbenchContainer } from './internal/container';
 import type { ConsoleSettings } from './services';
-import { CONSOLE_DEFAULT_LOCAL_SETTINGS } from '@vesoft-inc/studio-ui-internal/settings';
+import { CONSOLE_DEFAULT_LOCAL_SETTINGS } from '@nebula-contrib/studio-ui-internal/settings';
 
 export type { ConsoleServices, ConsoleSettings, QueryExecutor, QueryOptions } from './services';
 export const DEFAULT_CONSOLE_SETTINGS: ConsoleSettings = CONSOLE_DEFAULT_LOCAL_SETTINGS;

@@ -1,5 +1,5 @@
 import type { AxiosInstance } from 'axios';
-import { mergeAbortSignals } from '@vesoft-inc/studio-core/request';
+import { mergeAbortSignals } from '@nebula-contrib/studio-core/request';
 import type { NodeLayoutMap, NodePosition, SchemaLayoutServices, SchemaServices } from '../../services';
 import { readConfig, writeConfig, listConfigs, deleteConfig, type GlobalConfigItem } from './config';
 import { checkAbort } from './request';

@@ -1,6 +1,6 @@
 import { IEdgeTypeItem, INodeTypeItem, IProperty } from '../../schema/types';
-import { resolveDecimalParameters } from '@vesoft-inc/studio-core/graph';
-import { PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { resolveDecimalParameters } from '@nebula-contrib/studio-core/graph';
+import { PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 
 export const getPropertyModel = (property: IProperty) =>
   new IProperty({

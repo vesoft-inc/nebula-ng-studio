@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { EdgeDirectionType, GraphEntityType, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
-import type { DescEdgeTypeResult, DescGraphTypeResult, DescNodeTypeResult } from '@vesoft-inc/studio-core/contracts';
+import { EdgeDirectionType, GraphEntityType, PropertyDataType } from '@nebula-contrib/studio-core/contracts';
+import type {
+  DescEdgeTypeResult,
+  DescGraphTypeResult,
+  DescNodeTypeResult,
+} from '@nebula-contrib/studio-core/contracts';
 
 import {
   buildDeleteGql,

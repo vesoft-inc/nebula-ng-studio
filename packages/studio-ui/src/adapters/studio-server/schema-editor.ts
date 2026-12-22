@@ -1,5 +1,5 @@
 import type { AxiosInstance } from 'axios';
-import type { ServerResponse } from '@vesoft-inc/studio-core/contracts';
+import type { ServerResponse } from '@nebula-contrib/studio-core/contracts';
 import type { SchemaEditorServices, SketchPage, SketchRecord } from '../../services';
 import { createQuery, requestConfig, response } from './request';
 import { createLayoutServices } from './layout';

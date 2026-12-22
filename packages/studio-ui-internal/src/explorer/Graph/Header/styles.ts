@@ -1,6 +1,6 @@
 import { Autocomplete, IconButton, type AutocompleteProps } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
 export const ToolIconButton = styled(IconButton)`
   width: 36px;

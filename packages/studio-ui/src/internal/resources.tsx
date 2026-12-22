@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
-import { GraphResourcesProvider, IconCatalog } from '@vesoft-inc/studio-ui-internal/graph/resources';
+import { GraphResourcesProvider, IconCatalog } from '@nebula-contrib/studio-ui-internal/graph/resources';
 import { useStudioScope } from '../provider';
 import { bindIcons } from './adapters';
 

@@ -3,7 +3,7 @@ import {
   ExplorerSession,
   ExplorerGraph as InternalExplorerGraph,
   SnapshotList as InternalSnapshotList,
-} from '@vesoft-inc/studio-ui-internal/explorer';
+} from '@nebula-contrib/studio-ui-internal/explorer';
 import { useStudioScope } from './provider';
 import { requireService, useWorkbench } from './internal/hooks';
 import { acquireSchema } from './internal/schema';
@@ -11,7 +11,7 @@ import { bindExplorer } from './internal/adapters';
 import { Resources } from './internal/resources';
 import { WorkbenchContainer } from './internal/container';
 import type { ExplorerInitialSettings, ExplorerSettings } from './services';
-import { EXPLORER_DEFAULT_SETTINGS } from '@vesoft-inc/studio-ui-internal/settings';
+import { EXPLORER_DEFAULT_SETTINGS } from '@nebula-contrib/studio-ui-internal/settings';
 
 export type {
   ExplorerServices,

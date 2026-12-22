@@ -76,9 +76,9 @@ jobs:
 
       - name: Check shared package source boundaries
         run: |
-          pnpm --filter @vesoft-inc/studio-core check:boundaries
-          pnpm --filter @vesoft-inc/studio-ui-internal check:boundaries
-          pnpm --filter @vesoft-inc/studio-ui check:boundaries
+          pnpm --filter @nebula-contrib/studio-core check:boundaries
+          pnpm --filter @nebula-contrib/studio-ui-internal check:boundaries
+          pnpm --filter @nebula-contrib/studio-ui check:boundaries
 
       - name: Typecheck workspaces
         run: pnpm -r --if-present lint:types
@@ -117,10 +117,10 @@ jobs:
 
       - name: Check built shared package exports
         run: |
-          pnpm --filter @vesoft-inc/studio-core check:boundaries --dist
-          pnpm --filter @vesoft-inc/studio-ui-internal check:boundaries --dist
-          pnpm --filter @vesoft-inc/studio-ui check:boundaries --dist
-          pnpm --filter @vesoft-inc/studio-ui check:api
+          pnpm --filter @nebula-contrib/studio-core check:boundaries --dist
+          pnpm --filter @nebula-contrib/studio-ui-internal check:boundaries --dist
+          pnpm --filter @nebula-contrib/studio-ui check:boundaries --dist
+          pnpm --filter @nebula-contrib/studio-ui check:api
 
       - name: Reject tracked build drift
         run: git diff --exit-code

@@ -3,10 +3,10 @@ import { type Theme } from '@mui/material/styles';
 import { cloneDeep, isEqual, isObject, throttle, unset } from 'lodash';
 import dayjs from 'dayjs';
 import durationPlugin from 'dayjs/plugin/duration';
-import { getGraphEdgeId } from '@vesoft-inc/studio-core/graph';
-export { JSONBig, extractEdgeByEdgeTypeName } from '@vesoft-inc/studio-core/graph';
-export { createUuid } from '@vesoft-inc/studio-core';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { getGraphEdgeId } from '@nebula-contrib/studio-core/graph';
+export { JSONBig, extractEdgeByEdgeTypeName } from '@nebula-contrib/studio-core/graph';
+export { createUuid } from '@nebula-contrib/studio-core';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
 dayjs.extend(durationPlugin);
 

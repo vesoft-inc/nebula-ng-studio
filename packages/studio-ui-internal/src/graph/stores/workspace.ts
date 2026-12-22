@@ -8,8 +8,8 @@ import {
   DescNodeTypeResult,
   DescEdgeTypeResult,
   GQLResult,
-} from '@vesoft-inc/studio-core/contracts';
-import { RequestQueue } from '@vesoft-inc/studio-core/request';
+} from '@nebula-contrib/studio-core/contracts';
+import { RequestQueue } from '@nebula-contrib/studio-core/request';
 import groupBy from 'lodash/groupBy';
 import type { OpenedSnapshot } from '../snapshot/types';
 import type { GraphDataTable } from '../types/gql';

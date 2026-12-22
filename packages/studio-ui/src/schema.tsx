@@ -1,6 +1,6 @@
 import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import { observer } from 'mobx-react-lite';
-import type { ISchemaItem, NebulaSchema } from '@vesoft-inc/studio-core/contracts';
+import type { ISchemaItem, NebulaSchema } from '@nebula-contrib/studio-core/contracts';
 import {
   SchemaProvider,
   SchemaTree as InternalTree,
@@ -9,14 +9,14 @@ import {
   GraphList as InternalGraphList,
   GraphInfo as InternalGraphInfo,
   CreateGraphDialog as InternalCreateGraphDialog,
-} from '@vesoft-inc/studio-ui-internal/schema';
-import type { ISchemaTreeRawData } from '@vesoft-inc/studio-ui-internal/schema/types';
+} from '@nebula-contrib/studio-ui-internal/schema';
+import type { ISchemaTreeRawData } from '@nebula-contrib/studio-ui-internal/schema/types';
 import { useSchemaComponent } from './internal/schema';
 import { WorkbenchContainer } from './internal/container';
 
 export type { SchemaServices, QueryExecutor, QueryOptions } from './services';
-export type { ISchemaTreeRawData as SchemaTreeItem } from '@vesoft-inc/studio-ui-internal/schema/types';
-export { SchemaItemType } from '@vesoft-inc/studio-ui-internal/utilities';
+export type { ISchemaTreeRawData as SchemaTreeItem } from '@nebula-contrib/studio-ui-internal/schema/types';
+export { SchemaItemType } from '@nebula-contrib/studio-ui-internal/utilities';
 export { SchemaTreePanel } from './internal/schema-tree-panel';
 
 export type SchemaTreeSelection = { schemaPath: string } & (

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { HttpResCode, HTTP_CANCEL_CODE } from '@vesoft-inc/studio-core/contracts';
+import { HttpResCode, HTTP_CANCEL_CODE } from '@nebula-contrib/studio-core/contracts';
 import { fetcher } from './fetcher';
 import { guiConsoleServices } from './console';
 import { fetchCoreInfo } from './nebula';
 
-vi.mock('@vesoft-inc/studio-ui-internal/modal', () => ({ modalStore: { message: { error: vi.fn() } } }));
+vi.mock('@nebula-contrib/studio-ui-internal/modal', () => ({ modalStore: { message: { error: vi.fn() } } }));
 
 const originalAdapter = fetcher.defaults.adapter;
 afterEach(() => {

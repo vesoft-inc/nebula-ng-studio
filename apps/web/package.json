@@ -28,10 +28,10 @@
     "@mui/lab": "7.0.0-beta.13",
     "@mui/material": "^7.1.1",
     "@mui/x-date-pickers": "^7.17.0",
-    "@vesoft-inc/force-graph": "workspace:*",
+    "@nebula-contrib/force-graph": "workspace:*",
     "@vesoft-inc/icons": "^2.3.0",
-    "@vesoft-inc/studio-ui-internal": "workspace:*",
-    "@vesoft-inc/studio-core": "workspace:*",
+    "@nebula-contrib/studio-ui-internal": "workspace:*",
+    "@nebula-contrib/studio-core": "workspace:*",
     "@xyflow/react": "^12.6.4",
     "bezier-js": "^6.1.4",
     "bignumber.js": "^9.1.2",
@@ -63,7 +63,7 @@
     "zod": "^4.0.14",
     "axios": "^1.6.7",
     "@tanstack/react-router": "1.170.46",
-    "@vesoft-inc/studio-ui": "workspace:*"
+    "@nebula-contrib/studio-ui": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",

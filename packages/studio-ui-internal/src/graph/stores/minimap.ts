@@ -1,4 +1,4 @@
-import ForceGraph, { ForceGraphInstance } from '@vesoft-inc/force-graph';
+import ForceGraph, { ForceGraphInstance } from '@nebula-contrib/force-graph';
 import { action, makeAutoObservable } from 'mobx';
 import { ITransform } from '../types/explorer';
 import type { GraphWorkspaceStore } from './workspace';

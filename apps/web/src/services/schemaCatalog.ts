@@ -1,4 +1,4 @@
-import type { SchemaServices } from '@vesoft-inc/studio-ui-internal/schema/model';
+import type { SchemaServices } from '@nebula-contrib/studio-ui-internal/schema/model';
 import type { StudioServerAdapters } from './studioServer';
 
 export function createSchemaServices(

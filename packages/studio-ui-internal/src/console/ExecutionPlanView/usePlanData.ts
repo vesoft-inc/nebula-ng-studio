@@ -1,6 +1,6 @@
 import { toPlanNodeData } from '../types';
 import { PlanNodeData as GQLResultPlanInfo } from '../types';
-import { GQLResultSummary } from '@vesoft-inc/studio-core/contracts';
+import { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import { Edge, Node, Position } from '@xyflow/react';
 import { useRef } from 'react';
 import { NodeLevelType } from './styles';
