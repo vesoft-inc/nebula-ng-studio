@@ -12,7 +12,6 @@ import {
   renderConfigTemplate,
   toConfigPath,
   UserQuitError,
-  yamlQuote,
 } from '../src/server/config.mjs';
 import { versionInfo } from '../src/version.mjs';
 
@@ -34,9 +33,11 @@ test('renderConfigTemplate substitutes every placeholder and quotes paths', () =
   assert.ok(!rendered.includes('__PORT__'));
   assert.ok(!rendered.includes('__DB_PATH__'));
   assert.ok(!rendered.includes('__LOG_DIR__'));
-  assert.ok(rendered.includes(yamlQuote(toConfigPath(path.join(dataDir, 'studio.db')))));
-  assert.ok(rendered.includes(yamlQuote(toConfigPath(logDir))));
-  assert.ok(rendered.includes("data''s"));
+  assert.equal(
+    JSON.parse(rendered.match(/^\s+SqliteFilePath: (.+)$/m)[1]),
+    toConfigPath(path.join(dataDir, 'studio.db'))
+  );
+  assert.equal(JSON.parse(rendered.match(/^\s+Path: (.+)$/m)[1]), toConfigPath(logDir));
 });
 
 test('renderConfigTemplate rejects a port outside the valid range', () => {
@@ -56,15 +57,32 @@ test('renderConfigTemplate converts Windows paths to forward slashes', () => {
     platform: 'win32',
   });
 
-  assert.ok(rendered.includes("'C:/Users/Test User/AppData/Roaming/NebulaGraph Studio/studio.db'"));
-  assert.ok(rendered.includes("'C:/Users/Test User/AppData/Roaming/NebulaGraph Studio/logs'"));
+  assert.ok(rendered.includes('"C:/Users/Test User/AppData/Roaming/NebulaGraph Studio/studio.db"'));
+  assert.ok(rendered.includes('"C:/Users/Test User/AppData/Roaming/NebulaGraph Studio/logs"'));
   assert.ok(!rendered.includes('\\'));
   assert.equal(toConfigPath('C:\\a\\b', 'win32'), 'C:/a/b');
   assert.equal(toConfigPath('/a/b', 'linux'), '/a/b');
 });
 
-test('yamlQuote escapes single quotes', () => {
-  assert.equal(yamlQuote("C:\\Users\\o'brien"), "'C:\\Users\\o''brien'");
+test('profile paths survive environment expansion and template substitution literally', () => {
+  for (const name of ['team$A', 'team$B', 'cost${HOME}', "$&'__LOG_DIR__", 'quoted"dir']) {
+    const dataDir = path.join(name, 'data');
+    const logDir = path.join(name, 'logs');
+    const rendered = renderConfigTemplate(TEMPLATE, { port: 7001, dataDir, logDir });
+    // No dollar sign can reach os.ExpandEnv before the server parses the YAML.
+    const db = rendered.match(/^\s+SqliteFilePath: (.+)$/m)[1];
+    const logs = rendered.match(/^\s+Path: (.+)$/m)[1];
+    assert.doesNotMatch(db + logs, /\$/);
+    assert.equal(JSON.parse(db), toConfigPath(path.join(dataDir, 'studio.db')));
+    assert.equal(JSON.parse(logs), toConfigPath(logDir));
+  }
+});
+
+test('unknown placeholders in the template still fail at startup', () => {
+  assert.throws(
+    () => renderConfigTemplate('__UNKNOWN__', { port: 7001, dataDir: 'data', logDir: 'logs' }),
+    /__UNKNOWN__/
+  );
 });
 
 test('auth secrets are generated once, reused, and owner-only', () => {

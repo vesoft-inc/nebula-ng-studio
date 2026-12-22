@@ -22,9 +22,10 @@ export function parsePort(value) {
   return Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
 }
 
-/** Quote a value for a YAML single-quoted scalar ('' is the only escape). */
-export function yamlQuote(value) {
-  return `'${String(value).replaceAll("'", "''")}'`;
+// go-zero expands environment variables before decoding YAML. Only the YAML
+// decoder should see a literal dollar sign from a profile path.
+function yamlPath(value) {
+  return JSON.stringify(value).replaceAll('$', '\\u0024');
 }
 
 /**
@@ -43,14 +44,16 @@ export function renderConfigTemplate(template, { port, dataDir, logDir, platform
   if (!dataDir || !logDir) throw new Error('dataDir and logDir are required');
 
   const dbPath = toConfigPath(path.join(dataDir, 'studio.db'), platform);
-  const rendered = template
-    .replaceAll(PORT_PLACEHOLDER, String(port))
-    .replaceAll(DB_PLACEHOLDER, yamlQuote(dbPath))
-    .replaceAll(LOG_PLACEHOLDER, yamlQuote(toConfigPath(logDir, platform)));
-
-  const leftover = rendered.match(/__[A-Z][A-Z0-9_]*__/);
-  if (leftover) throw new Error(`Unresolved Studio config placeholder: ${leftover[0]}`);
-  return rendered;
+  const values = {
+    [PORT_PLACEHOLDER]: String(port),
+    [DB_PLACEHOLDER]: yamlPath(dbPath),
+    [LOG_PLACEHOLDER]: yamlPath(toConfigPath(logDir, platform)),
+  };
+  // Scan only the template. A directory name can itself contain a placeholder.
+  return template.replace(/__[A-Z][A-Z0-9_]*__/g, (key) => {
+    if (!Object.hasOwn(values, key)) throw new Error(`Unresolved Studio config placeholder: ${key}`);
+    return values[key];
+  });
 }
 
 function validPassphrase(value) {
