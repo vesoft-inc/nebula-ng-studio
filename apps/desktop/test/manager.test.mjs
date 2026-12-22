@@ -141,7 +141,8 @@ test('cleanupStaleServer terminates a matching leftover process', async () => {
     binaryPath: binary,
     logger: { warn() {} },
     processAliveImpl: () => alive,
-    readCommandImpl: () => `${binary} -f config.yaml`,
+    platform: 'darwin',
+    readCommandImpl: () => `${binary} -f ${path.join(dir, 'config.yaml')}`,
     killImpl: (_pid, signal) => {
       signals.push(signal);
       alive = false;
@@ -173,4 +174,35 @@ test('cleanupStaleServer never kills an unrelated PID', async () => {
 
   assert.deepEqual(signals, []);
   assert.equal(fs.existsSync(pidFile), false);
+});
+
+test('stale process checks require the correct executable and profile before each signal', async (t) => {
+  const userDataDir = tempDir();
+  t.after(() => fs.rmSync(userDataDir, { recursive: true, force: true }));
+  const config = path.join(userDataDir, 'config.yaml');
+  const binary = '/tmp/.mount_Current/resources/server/studio';
+  const expected = `${binary} -f ${config}`;
+  const windowsBinary = 'C:/Program Files/Studio/studio.exe';
+  const windowsConfig = /\s/.test(config) ? `"${config}"` : config;
+
+  async function signalsFor(command, secondCommand = command, platform = 'linux', binaryPath = binary) {
+    fs.writeFileSync(path.join(userDataDir, 'server.pid'), '12345');
+    const signals = [];
+    await cleanupStaleServer({
+      userDataDir,
+      binaryPath,
+      platform,
+      timeoutMs: 0,
+      processAliveImpl: () => true,
+      readCommandImpl: () => (signals.length ? secondCommand : command),
+      killImpl: (_pid, signal) => signals.push(signal),
+    });
+    return signals;
+  }
+
+  assert.deepEqual(await signalsFor(`/usr/bin/other ${expected}`), []);
+  assert.deepEqual(await signalsFor(`${binary} -f /another/config.yaml`), []);
+  assert.deepEqual(await signalsFor(expected, '/usr/bin/other'), ['SIGTERM']);
+  assert.deepEqual(await signalsFor(expected.replace('.mount_Current', '.mount_Old')), ['SIGTERM', 'SIGKILL']);
+  assert.deepEqual(await signalsFor(`"${windowsBinary}" -f ${windowsConfig}`, '', 'win32', windowsBinary), ['SIGTERM']);
 });

@@ -96,10 +96,31 @@ function readProcessCommand(pid, platform = process.platform) {
   if (platform === 'win32') return readWindowsProcessCommand(pid);
   const ps = fs.existsSync('/bin/ps') ? '/bin/ps' : 'ps';
   try {
-    return execFileSync(ps, ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' }).trim();
+    return execFileSync(ps, ['-ww', '-p', String(pid), '-o', 'command='], { encoding: 'utf8' }).trim();
   } catch {
     return '';
   }
+}
+
+function matchesServerCommand(command, binaryPath, configPath, platform) {
+  if (!binaryPath || !command) return false;
+  if (platform === 'win32') {
+    // Node quotes executable and argument paths containing spaces on Windows.
+    const quote = (arg) => (/\s/.test(arg) ? `"${arg}"` : arg);
+    return command === `${quote(binaryPath)} -f ${quote(configPath)}`;
+  }
+  if (command === `${binaryPath} -f ${configPath}`) return true;
+  if (platform !== 'linux') return false;
+
+  // AppImage assigns a fresh temporary mount each launch. Match the entire
+  // invocation, allowing only the mount name to change.
+  const mount = /\/\.mount_[^/]+(?=\/resources\/server\/studio$)/;
+  const suffix = ` -f ${configPath}`;
+  if (!command.endsWith(suffix)) return false;
+  const previous = command.slice(0, -suffix.length);
+  return (
+    mount.test(binaryPath) && mount.test(previous) && binaryPath.replace(mount, '') === previous.replace(mount, '')
+  );
 }
 
 /**
@@ -127,8 +148,14 @@ export async function cleanupStaleServer({
   }
 
   if (Number.isInteger(pid) && pid > 0 && processAliveImpl(pid)) {
-    const command = readCommandImpl ? readCommandImpl(pid) : readProcessCommand(pid, platform);
-    if (binaryPath && command.includes(binaryPath)) {
+    const matches = () =>
+      matchesServerCommand(
+        readCommandImpl ? readCommandImpl(pid) : readProcessCommand(pid, platform),
+        binaryPath,
+        path.join(userDataDir, 'config.yaml'),
+        platform
+      );
+    if (matches()) {
       logger?.warn(`Stopping stale Studio backend process ${pid}`);
       try {
         killImpl(pid, 'SIGTERM');
@@ -138,7 +165,7 @@ export async function cleanupStaleServer({
       for (let waited = 0; waited < timeoutMs && processAliveImpl(pid); waited += 100) {
         await sleep(100);
       }
-      if (processAliveImpl(pid)) {
+      if (processAliveImpl(pid) && matches()) {
         try {
           killImpl(pid, 'SIGKILL');
         } catch {

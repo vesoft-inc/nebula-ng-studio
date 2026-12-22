@@ -188,7 +188,9 @@ A future macOS Developer ID release needs:
   converts Windows paths to forward slashes for the SQLite DSN.
 - `src/server/manager.mjs` renders the user config, spawns the Go binary, waits for
   `/api-studio/health/ready`, rotates server output, tears the process down with
-  SIGTERM then SIGKILL, and reaps stale PIDs (PowerShell on Windows, `ps` elsewhere).
+  SIGTERM then SIGKILL, and checks the full executable and profile configuration
+  arguments before stopping a stale process. Linux AppImage mount names can change
+  between launches.
 - The renderer uses a persistent `persist:studio` session. External links open in the
   default browser. Cross-origin redirects and new Electron windows are blocked. Only
   the active Studio main frame can request sanitized clipboard writes. Clipboard reads
