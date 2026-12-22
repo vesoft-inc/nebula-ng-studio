@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NodeLayoutMap } from '@vesoft-inc/studio-ui-internal/schema/types';
+import type { NodeLayoutMap } from '@nebula-contrib/studio-ui-internal/schema/types';
 
 vi.mock('./nebula', () => ({ execGql: vi.fn() }));
-vi.mock('@vesoft-inc/studio-ui-internal/modal', () => ({ modalStore: { message: { error: vi.fn() } } }));
+vi.mock('@nebula-contrib/studio-ui-internal/modal', () => ({ modalStore: { message: { error: vi.fn() } } }));
 
-import { INodeTypeItem, IEdgeTypeItem } from '@vesoft-inc/studio-ui-internal/schema/types';
+import { INodeTypeItem, IEdgeTypeItem } from '@nebula-contrib/studio-ui-internal/schema/types';
 import { execGql } from './nebula';
 import { backgroundFetcher } from './fetcher';
 import { StudioServerAdapters } from './studioServer';
@@ -18,7 +18,7 @@ const configResponse = (value: unknown): AxiosResponse => ({
   headers: {},
   config: { headers: new AxiosHeaders() },
 });
-import { SchemaEditorState, serializeNodePositions } from '@vesoft-inc/studio-ui-internal/schema-editor/model';
+import { SchemaEditorState, serializeNodePositions } from '@nebula-contrib/studio-ui-internal/schema-editor/model';
 
 const identity = {
   address: '127.0.0.1:9669',

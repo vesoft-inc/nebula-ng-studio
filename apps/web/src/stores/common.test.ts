@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommonStore } from './common';
 import { connect, disconnect, fetchUserInfo } from '@studio/services';
 import { sessionRequests } from '@studio/services/sessionRequests';
-import type { IUserInfo } from '@vesoft-inc/studio-ui-internal/schema/types';
+import type { IUserInfo } from '@nebula-contrib/studio-ui-internal/schema/types';
 
 vi.mock('@studio/services', () => ({
   connect: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('@studio/utils/i18n', () => ({
   default: { language: 'en_US', on: vi.fn(), changeLanguage: vi.fn() },
   Language: { EN_US: 'en_US' },
 }));
-vi.mock('@vesoft-inc/studio-core/crypto', async (original) => ({
+vi.mock('@nebula-contrib/studio-core/crypto', async (original) => ({
   ...(await original<object>()),
   encrypt: vi.fn(async () => 'token'),
 }));

@@ -1,5 +1,5 @@
 {
-  "name": "@vesoft-inc/force-graph",
+  "name": "@nebula-contrib/force-graph",
   "version": "2.0.16",
   "private": true,
   "type": "module",

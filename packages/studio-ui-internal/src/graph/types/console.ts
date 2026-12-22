@@ -1,4 +1,4 @@
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
 export * from '../../contracts/graph';
 

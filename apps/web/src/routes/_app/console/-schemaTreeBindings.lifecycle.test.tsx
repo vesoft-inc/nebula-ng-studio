@@ -4,16 +4,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RouterProvider } from '@tanstack/react-router';
 import { createTestRouter } from '@studio/test-support/router';
-import { UiProvider } from '@vesoft-inc/studio-ui-internal/provider';
-import type { ServerResponse } from '@vesoft-inc/studio-core/contracts';
-import type { SchemaServices } from '@vesoft-inc/studio-ui-internal/schema/model';
+import { UiProvider } from '@nebula-contrib/studio-ui-internal/provider';
+import type { ServerResponse } from '@nebula-contrib/studio-core/contracts';
+import type { SchemaServices } from '@nebula-contrib/studio-ui-internal/schema/model';
 import { schemaStore } from '@studio/app/session';
 import { useSchemaTreeBindings } from './-schemaTreeBindings';
 
 const execute = vi.hoisted(() => vi.fn<SchemaServices['execute']>());
 vi.mock('@studio/utils', () => ({ isGuiTarget: false }));
 vi.mock('@studio/app/session', async () => {
-  const { SchemaController } = await import('@vesoft-inc/studio-ui-internal/schema/model');
+  const { SchemaController } = await import('@nebula-contrib/studio-ui-internal/schema/model');
   return {
     commonStore: { userInfo: { curSchemaPath: '/initial' }, setSchemaPath: vi.fn() },
     schemaStore: new SchemaController({ execute: execute as SchemaServices['execute'] }),

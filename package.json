@@ -27,7 +27,7 @@
     "format": "prettier --write . --ignore-path .prettierignore",
     "format:check": "prettier --check . --ignore-path .prettierignore",
     "prepare": "husky",
-    "build:studio-ui": "turbo run build --filter=@vesoft-inc/studio-ui..."
+    "build:studio-ui": "turbo run build --filter=@nebula-contrib/studio-ui..."
   },
   "pnpm": {
     "packageExtensions": {

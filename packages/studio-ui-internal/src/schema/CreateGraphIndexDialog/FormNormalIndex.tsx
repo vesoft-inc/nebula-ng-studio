@@ -5,8 +5,8 @@ import {
   MapTypePattern,
   SetTypePattern,
   VectorTypePattern,
-} from '@vesoft-inc/studio-core/graph';
-import { GraphEntityType, SortType } from '@vesoft-inc/studio-core/contracts';
+} from '@nebula-contrib/studio-core/graph';
+import { GraphEntityType, SortType } from '@nebula-contrib/studio-core/contracts';
 import { Box, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import {

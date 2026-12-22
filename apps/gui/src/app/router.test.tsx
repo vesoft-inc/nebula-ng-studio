@@ -9,7 +9,9 @@ vi.mock('@gui/components/PageLayout', () => ({
   default: () => createElement('section', null, 'GUI shell', createElement(Outlet)),
 }));
 vi.mock('@gui/routes/ui/console/-Page', () => ({ default: () => createElement('main', null, 'GUI console') }));
-vi.mock('@vesoft-inc/studio-ui-internal', () => ({ PageLoading: () => createElement('div', null, 'Loading console') }));
+vi.mock('@nebula-contrib/studio-ui-internal', () => ({
+  PageLoading: () => createElement('div', null, 'Loading console'),
+}));
 
 const applications: ReturnType<typeof createGuiRouter>[] = [];
 let root: Root | undefined;

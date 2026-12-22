@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { EdgeProps, EdgeLabelRenderer, BaseEdge, useStore } from '@xyflow/react';
 import { useTheme } from '@mui/material';
 import { IEdgeTypeItem } from '../../../schema/types';
-import { EdgeDirectionType } from '@vesoft-inc/studio-core/contracts';
+import { EdgeDirectionType } from '@nebula-contrib/studio-core/contracts';
 import { LINE_STYLE } from '../../../shared/styles';
 import { NODE_SIZE } from './CustomNode';
 

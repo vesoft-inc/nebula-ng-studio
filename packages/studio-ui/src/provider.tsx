@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react';
 import type { Theme } from '@mui/material/styles';
 import type { i18n } from 'i18next';
-import { UiProvider as InternalUiProvider } from '@vesoft-inc/studio-ui-internal/provider';
+import { UiProvider as InternalUiProvider } from '@nebula-contrib/studio-ui-internal/provider';
 import type { StudioServices } from './services';
 import { StudioScope } from './internal/scope';
 

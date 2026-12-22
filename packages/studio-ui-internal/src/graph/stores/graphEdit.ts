@@ -1,7 +1,7 @@
 import { makeAutoObservable, observable, runInAction } from 'mobx';
-import { GraphEntityType } from '@vesoft-inc/studio-core/contracts';
-import type { DescGraphTypeResult, GQLResult } from '@vesoft-inc/studio-core/contracts';
-import type { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { GraphEntityType } from '@nebula-contrib/studio-core/contracts';
+import type { DescGraphTypeResult, GQLResult } from '@nebula-contrib/studio-core/contracts';
+import type { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
 import { RawEntityType } from '../types/gql';
 import type { GraphDataTable, GraphEdgeValue, GraphNodeValue } from '../types/gql';

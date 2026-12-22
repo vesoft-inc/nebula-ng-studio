@@ -10,14 +10,14 @@ import {
 } from '../utils/base/index';
 // @ts-ignore
 import { forceX, forceY } from 'd3-force-3d';
-import ForceGraph from '@vesoft-inc/force-graph';
-import type { ForceGraphInstance, LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import ForceGraph from '@nebula-contrib/force-graph';
+import type { ForceGraphInstance, LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import type { GraphStore } from './graph';
 import { ITransform } from '../types/explorer';
 import pipeline from '../utils/base/pipeline';
-import { EdgeDirectionType } from '@vesoft-inc/studio-core/contracts';
+import { EdgeDirectionType } from '@nebula-contrib/studio-core/contracts';
 import { GREY_SCALE_ALPHA } from '../../shared/constants';
-import { hexToRgba } from '@vesoft-inc/studio-core';
+import { hexToRgba } from '@nebula-contrib/studio-core';
 import { createTheme } from '@mui/material/styles';
 import { LIGHT_PALETTE } from '../../theme/palette';
 import { throttle } from 'lodash';

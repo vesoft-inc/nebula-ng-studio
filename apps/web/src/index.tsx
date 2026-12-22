@@ -1,4 +1,4 @@
-import '@vesoft-inc/studio-ui-internal/styles.css';
+import '@nebula-contrib/studio-ui-internal/styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';

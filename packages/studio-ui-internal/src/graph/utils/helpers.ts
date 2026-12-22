@@ -1,8 +1,8 @@
-import { convertBigNumberToString } from '@vesoft-inc/studio-core/graph';
-export { convertBigNumberToString, removeNullCharacters } from '@vesoft-inc/studio-core/graph';
+import { convertBigNumberToString } from '@nebula-contrib/studio-core/graph';
+export { convertBigNumberToString, removeNullCharacters } from '@nebula-contrib/studio-core/graph';
 import { throttle } from 'lodash';
 import { type Theme } from '@mui/material';
-import { DescGraphTypeResult, EdgeDirectionType, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { DescGraphTypeResult, EdgeDirectionType, PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 import { css } from '@emotion/css';
 import dayjs from 'dayjs';
 

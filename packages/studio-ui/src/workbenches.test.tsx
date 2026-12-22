@@ -6,7 +6,7 @@ import { SchemaList, GraphTypeList, GraphList, GraphInfo, SchemaTree, SchemaItem
 import { SchemaEditorWorkbench, SketchList } from './schema-editor';
 import { SnapshotList } from './explorer';
 import { GqlEditor, GqlViewer, type GqlEditorHandle } from './editor';
-import type { GqlEditorProps } from '@vesoft-inc/studio-ui-internal/editor';
+import type { GqlEditorProps } from '@nebula-contrib/studio-ui-internal/editor';
 import type { QueryExecutor, StudioServices } from './services';
 
 // Browser rendering engines are replaced; workbenches and their service/state lifecycles are real.

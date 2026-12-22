@@ -1,7 +1,7 @@
 import {
   ensureExplorerSnapshot,
   type ConsoleExplorerOptions,
-} from '@vesoft-inc/studio-ui-internal/integrations/console-explorer';
+} from '@nebula-contrib/studio-ui-internal/integrations/console-explorer';
 import { backgroundSnapshotServices } from '@studio/services/explorer';
 import { inSession, sessionRequests } from '@studio/services/sessionRequests';
 import { explorerSnapshotPath } from '@studio/app/paths';

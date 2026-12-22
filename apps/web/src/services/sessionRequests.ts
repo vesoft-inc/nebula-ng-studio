@@ -1,5 +1,5 @@
-import { mergeAbortSignals } from '@vesoft-inc/studio-core/request';
-import type { QueryOptions } from '@vesoft-inc/studio-ui-internal/console/model';
+import { mergeAbortSignals } from '@nebula-contrib/studio-core/request';
+import type { QueryOptions } from '@nebula-contrib/studio-ui-internal/console/model';
 
 /** Capture the session before asynchronous work queues or waits for another operation. */
 export async function inSession<T>(

@@ -2,9 +2,9 @@ import { useEffect, useMemo } from 'react';
 import { Box } from '@mui/material';
 import { observer } from 'mobx-react-lite';
 import { Outlet } from '@tanstack/react-router';
-import { CreateGraphDialog, SchemaProvider } from '@vesoft-inc/studio-ui-internal/schema';
-import { SchemaEditorProvider } from '@vesoft-inc/studio-ui-internal/schema-editor';
-import { SchemaEditorController } from '@vesoft-inc/studio-ui-internal/schema-editor/model';
+import { CreateGraphDialog, SchemaProvider } from '@nebula-contrib/studio-ui-internal/schema';
+import { SchemaEditorProvider } from '@nebula-contrib/studio-ui-internal/schema-editor';
+import { SchemaEditorController } from '@nebula-contrib/studio-ui-internal/schema-editor/model';
 import { commonStore, schemaStore, studioServerAdapters } from '@studio/app/session';
 import { SchemaEditorServicesContext } from './-context';
 

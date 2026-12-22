@@ -1,5 +1,5 @@
 import type { GraphStore } from '../../stores/graph';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
 interface GraphRenderer {
   nodeTraverse?(node: NodeObject): NodeObject;

@@ -4,7 +4,7 @@ export {
   ForwardEdgePattern,
   BackwardEdgePattern,
   UndirectedEdgePattern,
-} from '@vesoft-inc/studio-core/graph';
+} from '@nebula-contrib/studio-core/graph';
 export enum VisualEditorType {
   Tag = 'tag',
   Edge = 'edge',

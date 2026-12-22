@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { publicationManifest, publishPackages } from './studio-ui-release.mjs';
 
-const core = { name: '@vesoft-inc/studio-core', version: '0.0.2', integrity: 'sha512-core' };
-const ui = { name: '@vesoft-inc/studio-ui', version: '0.1.0', integrity: 'sha512-ui' };
+const core = { name: '@nebula-contrib/studio-core', version: '0.0.2', integrity: 'sha512-core' };
+const ui = { name: '@nebula-contrib/studio-ui', version: '0.1.0', integrity: 'sha512-ui' };
 
 function makeRegistry() {
   const metadata = new Map();
@@ -44,7 +44,10 @@ test('publication manifests expose built entries and pin the installable Core ve
     if (pkg === ui) assert.equal(manifest.dependencies[core.name], core.version);
     assert.throws(
       () =>
-        publicationManifest({ ...source, dependencies: { '@vesoft-inc/studio-ui-internal': '1.0.0' } }, core.version),
+        publicationManifest(
+          { ...source, dependencies: { '@nebula-contrib/studio-ui-internal': '1.0.0' } },
+          core.version
+        ),
       /Unpublishable dependency/
     );
   }
@@ -54,6 +57,7 @@ test('publishes Core before UI, waits for registry readback, and repeats without
   const { operations, record, writes } = makeRegistry();
   const publish = operations.publish;
   let waiting;
+  let elapsed = 0;
   operations.publish = async (artifact, tag) => {
     if (artifact === core) {
       writes.push([core.name, tag]);
@@ -63,11 +67,39 @@ test('publishes Core before UI, waits for registry readback, and repeats without
       await publish(artifact, tag);
     }
   };
-  operations.wait = async () => {
+  operations.wait = async (ms) => {
+    elapsed += ms;
+    if (elapsed < 5 * 60_000) return;
     record(core, waiting);
     waiting = undefined;
   };
   await publishPackages([core, ui], operations);
+  await publishPackages([core, ui], operations);
+  assert.deepEqual(writes, [
+    [core.name, 'latest'],
+    [ui.name, 'latest'],
+  ]);
+});
+
+test('waits through a placeholder and never publishes UI before Core is installable', async () => {
+  const { operations, record, writes } = makeRegistry();
+  let elapsed = 0;
+  const pending = {
+    ...operations,
+    publish: async (artifact, tag) => {
+      assert.equal(artifact, core);
+      writes.push([artifact.name, tag]);
+      record({ ...core, version: '0.0.0-stage' }, 'latest');
+    },
+    wait: async (ms) => {
+      elapsed += ms;
+    },
+  };
+  await assert.rejects(publishPackages([core, ui], pending), /rerun with the same tarballs/);
+  assert.equal(elapsed, 15 * 60_000);
+  assert.deepEqual(writes, [[core.name, 'latest']]);
+
+  record(core, 'latest');
   await publishPackages([core, ui], operations);
   assert.deepEqual(writes, [
     [core.name, 'latest'],

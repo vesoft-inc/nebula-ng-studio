@@ -1,4 +1,4 @@
-import type { GQLResult, GQLResultPlanInfo } from '@vesoft-inc/studio-core/contracts';
+import type { GQLResult, GQLResultPlanInfo } from '@nebula-contrib/studio-core/contracts';
 
 export type ConsoleResult<T extends object = Record<string, unknown>> = {
   id: string;

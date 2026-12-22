@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useSchemaTreeBindings as useSharedSchemaTreeBindings } from '@vesoft-inc/studio-ui-internal/schema';
+import { useSchemaTreeBindings as useSharedSchemaTreeBindings } from '@nebula-contrib/studio-ui-internal/schema';
 import { commonStore, schemaStore } from '@studio/app/session';
 import { isGuiTarget } from '@studio/utils';
 import { routePaths } from '@studio/app/paths';

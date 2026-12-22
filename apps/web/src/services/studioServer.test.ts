@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
-import { modalStore } from '@vesoft-inc/studio-ui-internal/modal';
+import { modalStore } from '@nebula-contrib/studio-ui-internal/modal';
 import { fetcher, backgroundFetcher } from './fetcher';
 import { StudioServerAdapters } from './studioServer';
 import { sessionRequests } from './sessionRequests';
@@ -8,7 +8,7 @@ import { createSchemaServices } from './schemaCatalog';
 import { createExplorerServices } from './explorerWorkbench';
 import { execConsoleGql } from './nebula';
 
-vi.mock('@vesoft-inc/studio-ui-internal/modal', () => ({ modalStore: { message: { error: vi.fn() } } }));
+vi.mock('@nebula-contrib/studio-ui-internal/modal', () => ({ modalStore: { message: { error: vi.fn() } } }));
 
 const original = fetcher.defaults.adapter;
 const originalBackground = backgroundFetcher.defaults.adapter;

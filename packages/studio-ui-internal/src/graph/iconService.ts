@@ -1,4 +1,4 @@
-import type { ServerResponse } from '@vesoft-inc/studio-core/contracts';
+import type { ServerResponse } from '@nebula-contrib/studio-core/contracts';
 import type { IconGroupType, IconGroupRecord, IconItemRecord } from '../contracts/icons';
 
 export interface IconCatalogService {

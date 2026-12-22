@@ -1,6 +1,6 @@
 import { CircularLayout, FruchtermanLayout, RadialLayout, GridLayout, ConcentricLayout } from '@antv/layout';
 import { FruchtermanLayout as FruchtermanGPULayout } from '@antv/layout-gpu';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import dagre from 'dagre';
 import { Graph } from '@antv/graphlib';
 import { NODE_SIZE } from '../../shared/constants';

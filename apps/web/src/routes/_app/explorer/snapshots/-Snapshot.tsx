@@ -1,5 +1,5 @@
 import { useBlocker, useNavigate } from '@tanstack/react-router';
-import { ExplorerGraph } from '@vesoft-inc/studio-ui-internal/explorer';
+import { ExplorerGraph } from '@nebula-contrib/studio-ui-internal/explorer';
 import { useState } from 'react';
 export function SnapshotPage({ snapshotId }: { snapshotId: string }) {
   const [dirty, setDirty] = useState(false);

@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { RouterProvider, useLocation } from '@tanstack/react-router';
 import { createTestRouter } from '@studio/test-support/router';
 import { routePaths } from '@studio/app/paths';
-import { UiProvider } from '@vesoft-inc/studio-ui-internal/provider';
+import { UiProvider } from '@nebula-contrib/studio-ui-internal/provider';
 import PageHeader from './index';
 
 vi.mock('@studio/app/session', () => ({

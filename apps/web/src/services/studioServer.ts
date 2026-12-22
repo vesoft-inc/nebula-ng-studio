@@ -1,10 +1,10 @@
 import {
   createStudioServerSchemaServices,
   createStudioServerSchemaEditorServices,
-} from '@vesoft-inc/studio-ui/adapters/studio-server';
-import type { SchemaServices } from '@vesoft-inc/studio-ui-internal/schema/model';
-import type { SchemaEditorServices } from '@vesoft-inc/studio-ui-internal/schema-editor/model';
-import type { QueryExecutor } from '@vesoft-inc/studio-ui-internal/console/model';
+} from '@nebula-contrib/studio-ui/adapters/studio-server';
+import type { SchemaServices } from '@nebula-contrib/studio-ui-internal/schema/model';
+import type { SchemaEditorServices } from '@nebula-contrib/studio-ui-internal/schema-editor/model';
+import type { QueryExecutor } from '@nebula-contrib/studio-ui-internal/console/model';
 import { fetcher, backgroundFetcher } from './fetcher';
 import { execGql } from './nebula';
 import { inSession, sessionRequests } from './sessionRequests';

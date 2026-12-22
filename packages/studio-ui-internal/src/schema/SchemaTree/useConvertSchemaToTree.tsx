@@ -15,7 +15,7 @@ import {
   DescNodeTypeResult,
   EdgeDirectionType,
   GraphEntityType,
-} from '@vesoft-inc/studio-core/contracts';
+} from '@nebula-contrib/studio-core/contracts';
 
 import { SchemaItemType } from '../../shared/constants';
 import { extractEdgeByEdgeTypeName, getLabelColor } from '../../shared/utilities';

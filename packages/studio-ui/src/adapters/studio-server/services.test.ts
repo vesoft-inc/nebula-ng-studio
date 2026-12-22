@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { AxiosInstance } from 'axios';
-import type { ServerResponse } from '@vesoft-inc/studio-core/contracts';
+import type { ServerResponse } from '@nebula-contrib/studio-core/contracts';
 import type { IconGroupType, SnapshotRecord } from '../../contracts';
 import {
   createStudioServerConsoleServices,

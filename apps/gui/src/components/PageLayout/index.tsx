@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router';
-import { StudioShell } from '@vesoft-inc/studio-ui-internal/shell';
+import { StudioShell } from '@nebula-contrib/studio-ui-internal/shell';
 import PageHeader from '../PageHeader';
 import LoginModal from '../LoginModal';
 

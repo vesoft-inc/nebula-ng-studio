@@ -5,7 +5,7 @@ import {
   PropertyDataType,
   type DescGraphTypeResult,
   type ServerResponse,
-} from '@vesoft-inc/studio-core/contracts';
+} from '@nebula-contrib/studio-core/contracts';
 import { GraphWorkspaceStore } from '../graph/stores/workspace';
 import type { SnapshotRecord } from '../contracts/snapshot';
 import SchemaController from '../schema/SchemaController';

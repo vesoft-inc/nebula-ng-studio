@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isObservable } from 'mobx';
-import type { ServerResponse } from '@vesoft-inc/studio-core/contracts';
-import { ExplorerController } from '@vesoft-inc/studio-ui-internal/explorer/model';
+import type { ServerResponse } from '@nebula-contrib/studio-core/contracts';
+import { ExplorerController } from '@nebula-contrib/studio-ui-internal/explorer/model';
 import { bindConsole, bindEditor, bindExplorer, bindSchema } from './adapters';
 import { Lifetime } from './lifetime';
 import type { ConsoleServices, ExplorerServices, QueryExecutor, QueryOptions, SnapshotServices } from '../services';

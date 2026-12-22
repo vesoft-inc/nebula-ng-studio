@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { AxiosInstance } from 'axios';
-import { HttpResCode } from '@vesoft-inc/studio-core/contracts';
+import { HttpResCode } from '@nebula-contrib/studio-core/contracts';
 import { createStudioServerExplorerServices } from './index';
 import { readConfig, writeConfig, listConfigs, deleteConfig, type GlobalConfigItem } from './config';
 

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { GraphList } from '@vesoft-inc/studio-ui-internal/schema';
+import { GraphList } from '@nebula-contrib/studio-ui-internal/schema';
 import { schemaStore } from '@studio/app/session';
 export const Route = createFileRoute('/_app/_schema/schema-manager/graphs/')({
   staticData: { schemaSelection: 'graphs' },

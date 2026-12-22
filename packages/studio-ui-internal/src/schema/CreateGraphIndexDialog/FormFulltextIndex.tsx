@@ -1,5 +1,5 @@
 import { Box, Grid, Tooltip, Typography } from '@mui/material';
-import { GraphEntityType, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { GraphEntityType, PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 import { useTranslation } from 'react-i18next';
 import {
   AutocompleteElement,

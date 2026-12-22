@@ -1,5 +1,5 @@
 import { PlanNodeData as GQLResultPlanInfo } from '../../types';
-import { GQLResultSummary } from '@vesoft-inc/studio-core/contracts';
+import { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 
 export interface PlanNodeDrawerProps {
   open: boolean;

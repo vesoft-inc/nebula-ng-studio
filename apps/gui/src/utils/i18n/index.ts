@@ -1,9 +1,9 @@
 import i18next from 'i18next';
 import en_US from './en_US';
 import zh_CN from './zh_CN';
-import { LocalStorageUtil } from '@vesoft-inc/studio-core/browser';
+import { LocalStorageUtil } from '@nebula-contrib/studio-core/browser';
 import { LANG_KEY } from '@gui/utils/preferences';
-import { Language } from '@vesoft-inc/studio-ui-internal/locales';
+import { Language } from '@nebula-contrib/studio-ui-internal/locales';
 import { brandConfig } from '@gui/utils/brand';
 
 export const defaultNS = 'common';

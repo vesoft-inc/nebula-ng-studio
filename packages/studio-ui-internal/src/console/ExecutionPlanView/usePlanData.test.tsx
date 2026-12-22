@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import type { GQLResultPlanInfo, GQLResultSummary } from '@vesoft-inc/studio-core/contracts';
+import type { GQLResultPlanInfo, GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import { usePlanData } from './usePlanData';
 
 function node(id: string, name: string, children: GQLResultPlanInfo[] = []): GQLResultPlanInfo {

@@ -1,4 +1,8 @@
-import type { DescEdgeTypeResult, DescGraphTypeResult, DescNodeTypeResult } from '@vesoft-inc/studio-core/contracts';
+import type {
+  DescEdgeTypeResult,
+  DescGraphTypeResult,
+  DescNodeTypeResult,
+} from '@nebula-contrib/studio-core/contracts';
 
 export enum OperatorType {
   Equal = '=',

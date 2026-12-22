@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import type { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import type { SnapshotData } from '../graph/types/index';
 import { RawEntityType } from '../graph/types/gql';
 const deleteSnapshot = vi.fn();

@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { ConnectionDialog } from '@vesoft-inc/studio-ui-internal/shell';
-import { themeStore } from '@vesoft-inc/studio-ui-internal/theme';
+import { ConnectionDialog } from '@nebula-contrib/studio-ui-internal/shell';
+import { themeStore } from '@nebula-contrib/studio-ui-internal/theme';
 import { commonStore, modalStore } from '@gui/stores/session';
 import { consoleStore } from '@gui/stores/console';
 import lightConnectionBoard from '/images/connect-light.svg?url';

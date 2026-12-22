@@ -1,10 +1,10 @@
-import { EdgeDirectionType, MultiEdgeKeyMode, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { EdgeDirectionType, MultiEdgeKeyMode, PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 import {
   escapeStringLiteral,
   handleKeyword,
   resolveDecimalParameters,
   parsePropertyDataType as parseSharedPropertyDataType,
-} from '@vesoft-inc/studio-core/graph';
+} from '@nebula-contrib/studio-core/graph';
 import { cloneDeep } from 'lodash';
 import { IEdgeTypeItem, INodeTypeItem, IProperty, type SavedPropertyDefinition } from '../../../schema/types';
 import { RawEntityType } from '../../../graph/types/console';

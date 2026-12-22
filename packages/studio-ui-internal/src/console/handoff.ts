@@ -1,4 +1,4 @@
-import type { NodeObject } from '@vesoft-inc/force-graph';
+import type { NodeObject } from '@nebula-contrib/force-graph';
 import type { GraphItem, GraphTypeElement } from '../schema/types';
 import type { GraphRuntimeState } from '../graph/snapshot/types';
 

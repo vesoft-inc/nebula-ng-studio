@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { PropsWithChildren, useCallback, useEffect, useRef } from 'react';
 import { observer } from 'mobx-react-lite';
 import Box from '@mui/material/Box';
-import type { NodeObject } from '@vesoft-inc/force-graph';
+import type { NodeObject } from '@nebula-contrib/force-graph';
 import { BrushSelect } from '../../utils/base/brush-select';
 import { addCanvasShortcut } from '../../utils/base/shortcut';
 import { initTooltip } from '../GraphTooltip/index';

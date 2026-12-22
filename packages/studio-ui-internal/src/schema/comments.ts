@@ -1,4 +1,4 @@
-import { escapeStringLiteral, handleKeyword } from '@vesoft-inc/studio-core/graph';
+import { escapeStringLiteral, handleKeyword } from '@nebula-contrib/studio-core/graph';
 
 export const commentClause = (comment: string) => `COMMENT "${escapeStringLiteral(comment)}"`;
 

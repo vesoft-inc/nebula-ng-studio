@@ -1,6 +1,10 @@
 import { GraphTypeBuildMode, IEdgeTypeItem, INodeTypeItem, IProperty } from '../../schema/types';
-import { getDecimalParameterError, parseDecimalType, resolveDecimalParameters } from '@vesoft-inc/studio-core/graph';
-import { PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import {
+  getDecimalParameterError,
+  parseDecimalType,
+  resolveDecimalParameters,
+} from '@nebula-contrib/studio-core/graph';
+import { PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 
 export function getPropertyDecimalError(property: IProperty): boolean {
   if (/^\s*(DECIMAL|DEC)\s*$/i.test(property.type)) return !!getDecimalParameterError(property);

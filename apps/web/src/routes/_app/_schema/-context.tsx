@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { SchemaEditorServices } from '@vesoft-inc/studio-ui-internal/schema-editor/model';
+import type { SchemaEditorServices } from '@nebula-contrib/studio-ui-internal/schema-editor/model';
 
 export const SchemaEditorServicesContext = createContext<SchemaEditorServices | null>(null);
 export function useSchemaEditorServices() {

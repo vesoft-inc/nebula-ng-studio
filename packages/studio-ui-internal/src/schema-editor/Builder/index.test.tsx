@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { themeStore } from '../../theme/index';
 import { GraphTypeBuildMode, IEdgeTypeItem, INodeTypeItem, IProperty } from '../../schema/types';
-import { PropertyDataType } from '@vesoft-inc/studio-core/contracts';
+import { PropertyDataType } from '@nebula-contrib/studio-core/contracts';
 import { StrictMode } from 'react';
 import { makeObservable, observable, runInAction } from 'mobx';
 import { generateCreateGraphTypeGQL, type GraphTypeStep } from './VisualBuilder/util';

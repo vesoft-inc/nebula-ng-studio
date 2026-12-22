@@ -1,6 +1,6 @@
 import { makeAutoObservable, observable, ObservableSet } from 'mobx';
 import type { GraphStore } from './graph';
-import type { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import type { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
 import { VertexFilterDisplay } from '../../contracts/filter';
 export { VertexFilterDisplay } from '../../contracts/filter';

@@ -17,7 +17,7 @@ import {
 } from '@xyflow/react';
 import '../../styles.css';
 import { PlanNodeData as GQLResultPlanInfo } from '../types';
-import { GQLResultSummary } from '@vesoft-inc/studio-core/contracts';
+import { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import BaseNode from './PlanNode';

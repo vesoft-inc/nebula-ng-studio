@@ -2,7 +2,7 @@ import { action, makeAutoObservable, observable } from 'mobx';
 import SchemaStore from './SchemaEditorState';
 import type { SchemaEditorServices } from './services';
 import { GraphTypeBuildMode, SketchListItem } from '../schema/types';
-import { GQLResult } from '@vesoft-inc/studio-core/contracts';
+import { GQLResult } from '@nebula-contrib/studio-core/contracts';
 import { CanvasStore } from './Builder/VisualBuilder/store';
 import SchemaController from '../schema/SchemaController';
 

@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { RawEntityType, OperatorType, type SnapshotPayload } from '../../entries/contracts';
 import { decodeSnapshotPayload, encodeSnapshotPayload } from './codec';
 import { captureSnapshotPayload } from './capture';
-import type { NodeObject, LinkObject } from '@vesoft-inc/force-graph';
+import type { NodeObject, LinkObject } from '@nebula-contrib/force-graph';
 
 // These pure paths must also work in a process that cannot load UI or reactive runtimes.
 vi.mock('mobx', () => {
   throw new Error('Pure snapshot codecs must not load MobX');
 });
-vi.mock('@vesoft-inc/force-graph', () => {
+vi.mock('@nebula-contrib/force-graph', () => {
   throw new Error('Pure snapshot codecs must not load a canvas');
 });
 
