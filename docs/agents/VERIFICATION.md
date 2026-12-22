@@ -35,7 +35,16 @@ Web/GUI each maintain their own generated `routeTree.gen.ts`. Generate them with
 
 ## Workspace tests
 
-Run `pnpm test` for all six Vitest suites. The command runs one package at a time with up to two workers to keep DOM-heavy suites within their existing deadlines on four-core runners. Use `pnpm --filter <package> test` for a single workspace.
+Run `pnpm test` for the six Vitest suites and the Desktop Node tests. The command runs one package at a time with up to two workers to keep DOM-heavy suites within their existing deadlines on four-core runners. Use `pnpm --filter <package> test` for a single workspace.
+
+## Desktop
+
+Run `pnpm desktop:test` for the shell and packaging tests. Run `pnpm desktop:build`
+and `pnpm desktop:verify` on the target platform for installer and smoke checks.
+The packaged smoke test must see the login controls on `/login` even when CI cannot
+capture a screenshot. A missing Web entry script must fail the test. Verify a full
+restart separately from a window reopen. The [server session](STUDIO-SERVER.md)
+ends when the bundled process exits. See the [desktop guide](../../apps/desktop/README.md).
 
 ## Browser regression
 

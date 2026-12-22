@@ -75,8 +75,8 @@ export function createAuthSecrets(randomBytes = crypto.randomBytes) {
 }
 
 /**
- * Reuse the desktop's auth secrets across launches so the HttpOnly session
- * cookie remains valid after a restart. The file is owner-only.
+ * Keep signing and encryption keys stable for this profile. Graphd clients
+ * still expire when the server exits. The file is owner-only.
  */
 export function readOrCreateAuthSecrets(file, { randomBytes = crypto.randomBytes } = {}) {
   try {
@@ -124,8 +124,8 @@ export async function findAvailablePort(start, end = MAX_FALLBACK_PORT, isAvaila
 }
 
 /**
- * Pick the local Studio port. 7001 stays the default because the origin (and
- * therefore the login cookie and localStorage) must remain stable across
+ * Pick the local Studio port. 7001 stays the default because localStorage preferences
+ * are scoped to the origin, which should remain stable across
  * launches. When it is busy the caller decides whether to retry, fall back for
  * this session, or quit.
  */

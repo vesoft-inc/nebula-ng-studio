@@ -19,7 +19,7 @@ Assets:
   Gzip: true
 Auth:
   # TokenSecret and EncryptPassphrase are injected through the environment as
-  # STUDIO_TOKEN_SECRET / STUDIO_ENCRYPT_PASSPHRASE so they never reach disk.
+  # STUDIO_TOKEN_SECRET / STUDIO_ENCRYPT_PASSPHRASE from the profile’s auth.json.
   TokenName: studio_token
   TokenMaxAge: 86400
 

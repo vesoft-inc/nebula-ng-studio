@@ -143,9 +143,13 @@ Development launches use a separate `NebulaGraph Studio Dev` directory. Override
 touch your NebulaGraph data).
 
 The bundled server binds to `127.0.0.1` only. Port `7001` is preferred so the browser
-origin stays stable and the login session/localStorage survive restarts. If `7001` is
+origin stays stable for localStorage preferences. If `7001` is
 already in use, the app asks whether to retry, use another port for this session, or
 quit. Set `STUDIO_DESKTOP_PORT` to force a specific port.
+
+SQLite data and the desktop auth keys survive a restart. Graphd connections live in
+the server process, so sign in again after quitting the app or restarting the local
+service. Closing the window on macOS leaves that process running.
 
 | Variable                   | Purpose                                                   |
 | -------------------------- | --------------------------------------------------------- |
@@ -190,7 +194,8 @@ A future macOS Developer ID release needs:
   the active Studio main frame can request sanitized clipboard writes. Clipboard reads
   are denied.
 - `--smoke-test` starts the backend with a temporary data directory, renders `/login`,
-  captures `smoke-login.png`, prints a `DESKTOP_SMOKE_RESULT` JSON line, and exits.
+  waits for the address, password and submit controls to be visible, attempts to
+  capture `smoke-login.png`, prints a `DESKTOP_SMOKE_RESULT` JSON line, and exits.
   `pnpm desktop:verify` uses this to validate a packaged build end to end.
 
 ## Current limitations

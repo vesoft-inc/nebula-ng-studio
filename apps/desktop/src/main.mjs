@@ -125,7 +125,7 @@ function showPortConflictDialog(port) {
     type: 'warning',
     message: `Port ${port} is already in use`,
     detail:
-      `NebulaGraph Studio uses port ${DEFAULT_PORT} so that your login session and preferences ` +
+      `NebulaGraph Studio uses port ${DEFAULT_PORT} so that your preferences ` +
       'persist between launches. Stop the program using this port and choose Retry, or use a ' +
       'different port for this session only.',
     buttons: ['Retry', 'Use a Different Port', 'Quit'],
@@ -144,13 +144,18 @@ async function waitForRenderer(window, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (window.isDestroyed()) throw new Error('The Studio window was closed during startup');
-    const ready = await window.webContents.executeJavaScript(
-      "Boolean(document.querySelector('#studioApp') && document.querySelector('#studioApp').children.length)"
-    );
-    if (ready) return;
+    const page = await window.webContents.executeJavaScript(`(() => {
+      const form = document.querySelector('#studioApp form');
+      const controls = ['input[name="address"]', 'input[name="password"]', 'button[type="submit"]'];
+      if (!controls.every(selector => form?.querySelector(selector)?.checkVisibility({ visibilityProperty: true }))) {
+        return null;
+      }
+      return { title: document.title, path: location.pathname };
+    })()`);
+    if (page) return page;
     await delay(250);
   }
-  throw new Error('Studio did not finish rendering within 30 seconds');
+  throw new Error('Studio login form did not become visible within 30 seconds');
 }
 
 function writeSmokeResult(payload) {
@@ -184,17 +189,7 @@ async function captureSmokeScreenshot(window) {
 async function runSmoke(window, info) {
   try {
     await loadStudio(window, info.url);
-    await waitForRenderer(window);
-
-    const page = await window.webContents.executeJavaScript(
-      `({
-        title: document.title,
-        path: location.pathname,
-        appReady: Boolean(document.querySelector('#studioApp') && document.querySelector('#studioApp').children.length)
-      })`
-    );
-
-    if (!page.appReady) throw new Error('Studio application root is empty');
+    const page = await waitForRenderer(window);
     if (page.path !== '/login') throw new Error(`Expected the login page, got ${page.path}`);
 
     const screenshot = await captureSmokeScreenshot(window);
