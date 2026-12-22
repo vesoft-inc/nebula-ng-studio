@@ -1,10 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { ensureExplorerSnapshot } from '@vesoft-inc/studio-ui-internal/integrations/console-explorer';
+import { ensureExplorerSnapshot } from '@nebula-contrib/studio-ui-internal/integrations/console-explorer';
 import { backgroundSnapshotServices } from '@studio/services/explorer';
 import { exploreConsoleResult } from './-exploreResult';
 import { sessionRequests } from '@studio/services/sessionRequests';
 
-vi.mock('@vesoft-inc/studio-ui-internal/integrations/console-explorer', () => ({ ensureExplorerSnapshot: vi.fn() }));
+vi.mock('@nebula-contrib/studio-ui-internal/integrations/console-explorer', () => ({
+  ensureExplorerSnapshot: vi.fn(),
+}));
 vi.mock('@studio/services/explorer', () => ({ backgroundSnapshotServices: { create: vi.fn(), read: vi.fn() } }));
 beforeEach(() => vi.resetAllMocks());
 

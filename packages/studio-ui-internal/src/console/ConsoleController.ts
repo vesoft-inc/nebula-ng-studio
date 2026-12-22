@@ -1,7 +1,7 @@
 import { action, makeObservable, observable } from 'mobx';
 import { v4 as uuid } from 'uuid';
 import { ConsoleResult } from './types';
-import { GQLResult, type GQLResultSummary } from '@vesoft-inc/studio-core/contracts';
+import { GQLResult, type GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import type { ConsoleServices, QueryOptions } from '../shared/query';
 import type { editor } from 'monaco-editor';
 import { GraphItem, GraphTypeElement } from '../schema/types';
@@ -313,7 +313,7 @@ export default class ConsoleController {
       shouldRecordResult: boolean;
       originalGql?: string;
       onAfterExecute?: (
-        result: import('@vesoft-inc/studio-core/contracts').ServerResponse<GQLResult>
+        result: import('@nebula-contrib/studio-core/contracts').ServerResponse<GQLResult>
       ) => void | Promise<void>;
       interceptConsoleResult?: (result: ConsoleResult) => ConsoleResult;
     }

@@ -1,6 +1,6 @@
 import { Box, Grid, Tooltip, Typography, useTheme } from '@mui/material';
-import { GraphEntityType } from '@vesoft-inc/studio-core/contracts';
-import { VectorTypePattern } from '@vesoft-inc/studio-core/graph';
+import { GraphEntityType } from '@nebula-contrib/studio-core/contracts';
+import { VectorTypePattern } from '@nebula-contrib/studio-core/graph';
 import { useTranslation } from 'react-i18next';
 import {
   AutocompleteElement,

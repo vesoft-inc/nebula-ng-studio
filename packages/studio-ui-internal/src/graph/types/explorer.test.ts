@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BigNumber } from 'bignumber.js';
-import { GraphEntityType, PropertyDataType } from '@vesoft-inc/studio-core/contracts';
-import type { NodeObject } from '@vesoft-inc/force-graph';
+import { GraphEntityType, PropertyDataType } from '@nebula-contrib/studio-core/contracts';
+import type { NodeObject } from '@nebula-contrib/force-graph';
 import { ConditionFilter } from './explorer';
 import { RawEntityType } from './gql';
 import { OperatorType } from '../constants';

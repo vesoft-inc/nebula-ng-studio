@@ -1,9 +1,9 @@
-import { ConsoleWorkbench } from '@vesoft-inc/studio-ui-internal/console';
+import { ConsoleWorkbench } from '@nebula-contrib/studio-ui-internal/console';
 import {
   useStorageSettings,
   CONSOLE_DEFAULT_LOCAL_SETTINGS,
   type ConsoleSettingsForm,
-} from '@vesoft-inc/studio-ui-internal/settings';
+} from '@nebula-contrib/studio-ui-internal/settings';
 import { CONSOLE_SETTINGS_ID } from '@gui/utils/preferences';
 import { consoleStore } from '@gui/stores/console';
 import { getToken } from '@gui/utils/auth';

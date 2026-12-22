@@ -6,7 +6,7 @@ import {
   GraphNodeValue,
   RawEntityType,
 } from './types/console';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import { parseEdgeValueToLinkObject, parseVertexValueToNodeObject } from '../shared/utilities';
 
 export const whichColor = () => {

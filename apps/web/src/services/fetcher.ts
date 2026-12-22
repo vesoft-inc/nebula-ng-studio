@@ -1,8 +1,8 @@
 import axios, { type AxiosRequestConfig } from 'axios';
-import { parseResponseBody, mergeAbortSignals } from '@vesoft-inc/studio-core/request';
-import { HttpResCode, HTTP_CANCEL_CODE } from '@vesoft-inc/studio-core/contracts';
-export { HTTP_CANCEL_CODE } from '@vesoft-inc/studio-core/contracts';
-import { modalStore } from '@vesoft-inc/studio-ui-internal/modal';
+import { parseResponseBody, mergeAbortSignals } from '@nebula-contrib/studio-core/request';
+import { HttpResCode, HTTP_CANCEL_CODE } from '@nebula-contrib/studio-core/contracts';
+export { HTTP_CANCEL_CODE } from '@nebula-contrib/studio-core/contracts';
+import { modalStore } from '@nebula-contrib/studio-ui-internal/modal';
 import { sessionRequests } from './sessionRequests';
 
 declare module 'axios' {

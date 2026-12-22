@@ -10,7 +10,7 @@ const dist = process.argv.includes('--dist');
 const errors = [];
 const equal = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const forbiddenPackages =
-  /^(?:@vesoft-inc\/(?:studio-ui-internal|force-graph)|@tanstack\/(?:react-router|router-core|history)|react-router(?:-dom)?)(?:\/|$)/;
+  /^(?:@nebula-contrib\/(?:studio-ui-internal|force-graph)|@tanstack\/(?:react-router|router-core|history)|react-router(?:-dom)?)(?:\/|$)/;
 const runtimeTypes =
   /(?:^|\/)(?:mobx(?:-react-lite)?|monaco-editor|force-graph|@tanstack\/(?:react-router|router-core|history)|react-router(?:-dom)?)(?:\/|$)/;
 if (!equal(Object.keys(pkg.exports), [...Object.keys(surface), './styles.css']))
@@ -131,7 +131,7 @@ async function checkAdapterSource(file) {
       const result = ts.resolveModuleName(id, file, sourceProgram.getCompilerOptions(), ts.sys).resolvedModule;
       if (result) await checkAdapterSource(result.resolvedFileName);
       else errors.push(`Unresolved adapter import: ${id}`);
-    } else if (!/^(?:@vesoft-inc\/studio-core(?:\/(?:contracts|request|graph))?|axios)$/.test(id))
+    } else if (!/^(?:@nebula-contrib\/studio-core(?:\/(?:contracts|request|graph))?|axios)$/.test(id))
       errors.push(`Adapter loads a runtime dependency: ${id}`);
   }
 }
@@ -222,7 +222,7 @@ if (dist) {
     const source = ts.createSourceFile(file, await readFile(file, 'utf8'), ts.ScriptTarget.Latest, true);
     for (const id of imports(source)) {
       if (id.startsWith('.')) await pure(resolve(dirname(file), id));
-      else if (!id.startsWith('@vesoft-inc/studio-core')) errors.push(`Portable entry reaches ${id}`);
+      else if (!id.startsWith('@nebula-contrib/studio-core')) errors.push(`Portable entry reaches ${id}`);
     }
   };
   for (const entry of ['./contracts', './locales/zh_CN', './locales/en_US'])
@@ -238,7 +238,7 @@ if (dist) {
           resolve(dirname(file), id.replace(/\.js$/, file.endsWith('.d.ts') ? '.d.ts' : '.js')),
           visited
         );
-      } else if (!/^(?:@vesoft-inc\/studio-core(?:\/(?:contracts|request|graph))?|axios)$/.test(id))
+      } else if (!/^(?:@nebula-contrib\/studio-core(?:\/(?:contracts|request|graph))?|axios)$/.test(id))
         errors.push(`Adapter reaches a UI dependency: ${id}`);
     }
   };

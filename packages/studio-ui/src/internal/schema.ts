@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SchemaController } from '@vesoft-inc/studio-ui-internal/schema/model';
+import { SchemaController } from '@nebula-contrib/studio-ui-internal/schema/model';
 import type { StudioServices } from '../services';
 import { useStudioScope } from '../provider';
 import { requireService, useWorkbench } from './hooks';

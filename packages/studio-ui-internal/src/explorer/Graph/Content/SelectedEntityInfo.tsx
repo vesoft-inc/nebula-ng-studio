@@ -3,10 +3,10 @@ import { Box, Button, ButtonGroup, Chip, Collapse, List, ListItemButton, Popover
 import { useTranslation } from 'react-i18next';
 import { useRef, useState } from 'react';
 import { ChevronRightFilled, Minus, TrayArrowUp } from '@vesoft-inc/icons';
-import { GraphEntityType } from '@vesoft-inc/studio-core/contracts';
+import { GraphEntityType } from '@nebula-contrib/studio-core/contracts';
 import { GroupButton } from '../../../shared/index';
 import CollapseItem from '../../../graph/components/Collapse/index';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import Empty from '../../../graph/components/Empty/index';
 import { debounce } from 'lodash';
 import type { GraphWorkspaceStore } from '../../../graph/stores/workspace';

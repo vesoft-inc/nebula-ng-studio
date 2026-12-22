@@ -2,10 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Alert, Box, Button, CircularProgress } from '@mui/material';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { SchemaTree, CreateGraphDialog, type generateTreeNodeKey } from '@vesoft-inc/studio-ui-internal/schema';
-import type { ISchemaTreeRawData } from '@vesoft-inc/studio-ui-internal/schema/types';
-import { SchemaItemType } from '@vesoft-inc/studio-ui-internal/utilities';
-import { useModal } from '@vesoft-inc/studio-ui-internal/modal';
+import { SchemaTree, CreateGraphDialog, type generateTreeNodeKey } from '@nebula-contrib/studio-ui-internal/schema';
+import type { ISchemaTreeRawData } from '@nebula-contrib/studio-ui-internal/schema/types';
+import { SchemaItemType } from '@nebula-contrib/studio-ui-internal/utilities';
+import { useModal } from '@nebula-contrib/studio-ui-internal/modal';
 import type { SchemaTreePanelProps, SchemaTreeSelection } from '../schema';
 import { useStudioScope } from '../provider';
 import { requireService, useWorkbench } from './hooks';

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SketchList } from '@vesoft-inc/studio-ui-internal/schema-editor';
+import { SketchList } from '@nebula-contrib/studio-ui-internal/schema-editor';
 export const Route = createFileRoute('/_app/_schema/schema-manager/graphtype/sketch/')({ component: Page });
 function Page() {
   const navigate = Route.useNavigate();

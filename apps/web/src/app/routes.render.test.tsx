@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { createStudioRouter } from './router';
 import { App } from './App';
-import { UiProvider } from '@vesoft-inc/studio-ui-internal/provider';
+import { UiProvider } from '@nebula-contrib/studio-ui-internal/provider';
 
 const behavior = vi.hoisted(() => ({ pending: null as Promise<void> | null, fail: false }));
 const lifecycle = vi.hoisted(() => ({
@@ -38,7 +38,7 @@ vi.mock('@studio/components/PageHeader', () => ({ default: () => <header>Studio 
 vi.mock('@studio/routes/_app/_schema/schema-manager/-Sidebar', () => ({
   default: () => <aside>Schema navigation</aside>,
 }));
-vi.mock('@vesoft-inc/studio-ui-internal', () => ({ PageLoading: () => <div>loading page</div> }));
+vi.mock('@nebula-contrib/studio-ui-internal', () => ({ PageLoading: () => <div>loading page</div> }));
 vi.mock('@studio/routes/login/-Page', () => ({ default: () => <div>login page</div> }));
 vi.mock('@studio/routes/_app/console/-Page', () => ({
   default: () => {
@@ -47,7 +47,7 @@ vi.mock('@studio/routes/_app/console/-Page', () => ({
     return <div>console page</div>;
   },
 }));
-vi.mock('@vesoft-inc/studio-ui-internal/schema-editor/model', () => ({
+vi.mock('@nebula-contrib/studio-ui-internal/schema-editor/model', () => ({
   SchemaEditorController: class {
     constructor() {
       lifecycle.created();
@@ -57,7 +57,7 @@ vi.mock('@vesoft-inc/studio-ui-internal/schema-editor/model', () => ({
     }
   },
 }));
-vi.mock('@vesoft-inc/studio-ui-internal/schema', () => ({
+vi.mock('@nebula-contrib/studio-ui-internal/schema', () => ({
   SchemaProvider: ({ children }: { children: ReactNode }) => children,
   CreateGraphDialog: ({ onOk }: { onOk: () => void }) => {
     lifecycle.createSucceeded = onOk;
@@ -88,7 +88,7 @@ vi.mock('@vesoft-inc/studio-ui-internal/schema', () => ({
     </>
   ),
 }));
-vi.mock('@vesoft-inc/studio-ui-internal/schema-editor', () => ({
+vi.mock('@nebula-contrib/studio-ui-internal/schema-editor', () => ({
   SchemaEditorProvider: ({ children }: { children: ReactNode }) => children,
   SketchList: ({ onOpen }: any) => (
     <>
@@ -107,7 +107,7 @@ vi.mock('@studio/routes/_app/explorer/-Layout', async () => {
   const { Outlet } = await import('@tanstack/react-router');
   return { default: Outlet };
 });
-vi.mock('@vesoft-inc/studio-ui-internal/explorer', () => ({
+vi.mock('@nebula-contrib/studio-ui-internal/explorer', () => ({
   SnapshotList: ({ onOpen }: any) => (
     <>
       <output>snapshots</output>
@@ -134,8 +134,8 @@ vi.mock('@vesoft-inc/studio-ui-internal/explorer', () => ({
     );
   },
 }));
-vi.mock('@vesoft-inc/studio-ui-internal/modal', () => ({ GlobalModal: () => <aside>global overlays</aside> }));
-vi.mock('@vesoft-inc/studio-ui-internal/shell', () => ({
+vi.mock('@nebula-contrib/studio-ui-internal/modal', () => ({ GlobalModal: () => <aside>global overlays</aside> }));
+vi.mock('@nebula-contrib/studio-ui-internal/shell', () => ({
   StudioShell: ({ header, children }: { header: ReactNode; children: ReactNode }) => (
     <>
       {header}

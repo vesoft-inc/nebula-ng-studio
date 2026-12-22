@@ -1,5 +1,5 @@
-import type { NodeObject } from '@vesoft-inc/force-graph';
-import { EdgeDirectionType } from '@vesoft-inc/studio-core/contracts';
+import type { NodeObject } from '@nebula-contrib/force-graph';
+import { EdgeDirectionType } from '@nebula-contrib/studio-core/contracts';
 
 export const MIN_SCALE = 0.2;
 export const MAX_SCALE = 2.5;

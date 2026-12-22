@@ -1,6 +1,6 @@
 import { computed, makeAutoObservable, observable, runInAction } from 'mobx';
-import { GQLResult, GraphEntityType, MultiEdgeKeyMode } from '@vesoft-inc/studio-core/contracts';
-import { escapeStringLiteral, parsePropertyDataType } from '@vesoft-inc/studio-core/graph';
+import { GQLResult, GraphEntityType, MultiEdgeKeyMode } from '@nebula-contrib/studio-core/contracts';
+import { escapeStringLiteral, parsePropertyDataType } from '@nebula-contrib/studio-core/graph';
 
 import { cloneDeep } from 'lodash';
 import groupBy from 'lodash/groupBy';

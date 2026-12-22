@@ -1,9 +1,9 @@
 import { StrictMode, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GqlEditorProps } from '@vesoft-inc/studio-ui-internal/editor';
-import type { ConsoleResult } from '@vesoft-inc/studio-ui-internal/console';
-import type { ServerResponse } from '@vesoft-inc/studio-core/contracts';
+import type { GqlEditorProps } from '@nebula-contrib/studio-ui-internal/editor';
+import type { ConsoleResult } from '@nebula-contrib/studio-ui-internal/console';
+import type { ServerResponse } from '@nebula-contrib/studio-core/contracts';
 import { StudioProvider } from './provider';
 import { ConsoleWorkbench } from './console';
 import type { QueryExecutor, StudioServices } from './services';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { EdgeValue, GraphEdgeValue, RawEntityType } from '../../types/gql';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
 import { migrateSnapshotEdgeIds, SerializedSnapshotGraphData } from './migrateSnapshotEdgeIds';
 

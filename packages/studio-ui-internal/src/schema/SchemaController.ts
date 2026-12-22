@@ -1,6 +1,6 @@
-import { GQLResult, GraphEntityType, type ServerResponse } from '@vesoft-inc/studio-core/contracts';
-import { safeArray } from '@vesoft-inc/studio-core';
-import { handleKeyword, readGraphComment, readGraphTypeComments } from '@vesoft-inc/studio-core/graph';
+import { GQLResult, GraphEntityType, type ServerResponse } from '@nebula-contrib/studio-core/contracts';
+import { safeArray } from '@nebula-contrib/studio-core';
+import { handleKeyword, readGraphComment, readGraphTypeComments } from '@nebula-contrib/studio-core/graph';
 import {
   DescEdgeTypeResult,
   DescNodeTypeResult,

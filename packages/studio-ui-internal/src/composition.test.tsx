@@ -12,7 +12,7 @@ import { useExplorerStore } from './explorer/context';
 import SnapshotList from './explorer/Snapshots';
 import { StudioShell } from './shell/StudioShell';
 import type { QueryExecutor } from './shared/query';
-import type { ServerResponse } from '@vesoft-inc/studio-core/contracts';
+import type { ServerResponse } from '@nebula-contrib/studio-core/contracts';
 import type { ExplorerServices, SnapshotServices } from './explorer/services';
 // jsdom cannot initialize WebGL; these tests exercise composition and list navigation.
 vi.mock('./graph/utils/layouts', () => ({ default: {} }));

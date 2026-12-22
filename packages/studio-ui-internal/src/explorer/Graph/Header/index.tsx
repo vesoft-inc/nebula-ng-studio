@@ -21,7 +21,7 @@ import { OpenableSearchInput, ToolIconButton } from './styles';
 import { useTranslation } from 'react-i18next';
 import { EdgeValue, RawEntityType, VertexValue } from '../../../graph/types/index';
 import { Dropdown } from '../../../shared/index';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import { ListboxComponent, OptionItem, StyledPopper } from './VirtualList';
 import { downloadCSVFiles } from '../../../shared/download';
 import { generateFullGraphCanvas } from '../../../graph/utils/base/screenshot';

@@ -1,5 +1,5 @@
 import { useCallback, useImperativeHandle, useRef, type ReactElement, type ReactNode, type Ref } from 'react';
-import { GqlEditor as InternalEditor } from '@vesoft-inc/studio-ui-internal/editor';
+import { GqlEditor as InternalEditor } from '@nebula-contrib/studio-ui-internal/editor';
 
 export interface GqlEditorHandle {
   focus: () => void;

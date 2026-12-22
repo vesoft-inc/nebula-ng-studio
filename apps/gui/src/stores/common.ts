@@ -1,9 +1,9 @@
 import { consoleStore } from './console';
 import { computed, makeAutoObservable, observable } from 'mobx';
 import i18n, { Language } from '../utils/i18n';
-import { IUserInfo } from '@vesoft-inc/studio-ui-internal/schema/types';
+import { IUserInfo } from '@nebula-contrib/studio-ui-internal/schema/types';
 import { LANG_KEY } from '@gui/utils/preferences';
-import { LocalStorageUtil } from '@vesoft-inc/studio-core/browser';
+import { LocalStorageUtil } from '@nebula-contrib/studio-core/browser';
 import { clearToken, setToken } from '../utils/auth';
 import { connect, disconnect, fetchUserInfo } from '../services';
 import { brandConfig } from '@gui/utils/brand';

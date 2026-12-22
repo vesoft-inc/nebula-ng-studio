@@ -1,11 +1,11 @@
 import React from 'react';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import {
   DescEdgeTypeResult,
   DescGraphTypeResult,
   DescNodeTypeResult,
   EdgeDirectionType,
-} from '@vesoft-inc/studio-core/contracts';
+} from '@nebula-contrib/studio-core/contracts';
 import { FORCEGRAPH_COLOR_PICK_LIST, LABEL_COLOR_PICK_LIST } from '../../theme/palette';
 import { RawEntityType } from './gql';
 import { IObservableArray } from 'mobx';

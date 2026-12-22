@@ -1,4 +1,4 @@
-import type { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import type { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import type { DisplayedPropertyItem } from '../../contracts/graph';
 import type { FilterDefinition, VertexFilterDisplay } from '../../contracts/filter';
 import type { SnapshotMetadata } from '../../contracts/snapshot';

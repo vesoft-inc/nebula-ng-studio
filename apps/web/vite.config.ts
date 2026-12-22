@@ -63,7 +63,7 @@ export default defineConfig(({ mode }) => {
         ...(!process.env.STUDIO_UI_INTERNAL_DIST
           ? [
               {
-                find: /^@vesoft-inc\/studio-ui\/adapters\/studio-server$/,
+                find: /^@nebula-contrib\/studio-ui\/adapters\/studio-server$/,
                 replacement: path.resolve(__dirname, '../../packages/studio-ui/src/adapters/studio-server/index.ts'),
               },
             ]

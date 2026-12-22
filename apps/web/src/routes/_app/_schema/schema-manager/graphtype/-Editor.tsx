@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
-import { SchemaEditor } from '@vesoft-inc/studio-ui-internal/schema-editor';
-import { GraphTypeBuildMode } from '@vesoft-inc/studio-ui-internal/schema/types';
+import { SchemaEditor } from '@nebula-contrib/studio-ui-internal/schema-editor';
+import { GraphTypeBuildMode } from '@nebula-contrib/studio-ui-internal/schema/types';
 import { schemaStore } from '@studio/app/session';
 
 export function EditorPage(props: { mode: GraphTypeBuildMode; graphTypeName?: string; sketchId?: number }) {

@@ -1,4 +1,4 @@
-import type { GraphDataTableValueType, GQLResult, GQLResultPlanInfo } from '@vesoft-inc/studio-core/contracts';
+import type { GraphDataTableValueType, GQLResult, GQLResultPlanInfo } from '@nebula-contrib/studio-core/contracts';
 
 interface GraphNodeRestGQLResult {
   graph: string;

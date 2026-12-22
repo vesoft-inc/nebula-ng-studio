@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { GraphTypeList } from '@vesoft-inc/studio-ui-internal/schema';
+import { GraphTypeList } from '@nebula-contrib/studio-ui-internal/schema';
 import { useSchemaEditorServices } from '../../-context';
 export const Route = createFileRoute('/_app/_schema/schema-manager/graphtype/')({ component: Page });
 function Page() {

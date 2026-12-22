@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import type { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import { RawEntityType } from '../../contracts/graph';
 import type { Snapshot } from '../types/explorer';
 import { captureSnapshotPayload } from '../snapshot/capture';

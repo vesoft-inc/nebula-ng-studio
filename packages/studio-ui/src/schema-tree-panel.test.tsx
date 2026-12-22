@@ -1,7 +1,7 @@
 import { StrictMode, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GraphEntityType, type ServerResponse } from '@vesoft-inc/studio-core/contracts';
+import { GraphEntityType, type ServerResponse } from '@nebula-contrib/studio-core/contracts';
 import { StudioProvider } from './provider';
 import { GraphList, SchemaList, SchemaTreePanel, type SchemaTreePanelProps, type SchemaTreeSelection } from './schema';
 import type { QueryExecutor, QueryOptions, SchemaServices, StudioServices } from './services';

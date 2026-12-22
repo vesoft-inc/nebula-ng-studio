@@ -1,7 +1,7 @@
 import { Fragment, useEffect, type ReactNode } from 'react';
 import { observer } from 'mobx-react-lite';
 import { Navigate, useLocation } from '@tanstack/react-router';
-import { PageLoading } from '@vesoft-inc/studio-ui-internal';
+import { PageLoading } from '@nebula-contrib/studio-ui-internal';
 import { commonStore } from './session';
 
 export const SessionGate = observer(function SessionGate({ children }: { children: ReactNode }) {

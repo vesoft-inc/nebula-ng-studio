@@ -1,9 +1,9 @@
-import { modalStore } from '@vesoft-inc/studio-ui-internal/modal';
-import { themeStore } from '@vesoft-inc/studio-ui-internal/theme';
+import { modalStore } from '@nebula-contrib/studio-ui-internal/modal';
+import { themeStore } from '@nebula-contrib/studio-ui-internal/theme';
 import { CommonStore } from '@studio/stores/common';
-import { ConsoleController } from '@vesoft-inc/studio-ui-internal/console/model';
-import { IconCatalog } from '@vesoft-inc/studio-ui-internal/graph/resources';
-import { SchemaController } from '@vesoft-inc/studio-ui-internal/schema/model';
+import { ConsoleController } from '@nebula-contrib/studio-ui-internal/console/model';
+import { IconCatalog } from '@nebula-contrib/studio-ui-internal/graph/resources';
+import { SchemaController } from '@nebula-contrib/studio-ui-internal/schema/model';
 import { execConsoleGql, execGql } from '@studio/services';
 import { studioIconServices } from '@studio/services/explorer';
 import { createSchemaServices } from '@studio/services/schemaCatalog';

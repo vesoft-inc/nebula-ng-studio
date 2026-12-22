@@ -1,6 +1,6 @@
 import type { EdgeValue, VertexValue } from './gql';
 
-declare module '@vesoft-inc/force-graph' {
+declare module '@nebula-contrib/force-graph' {
   export interface LinkObject {
     data: EdgeValue;
   }

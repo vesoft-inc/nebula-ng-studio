@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { observable } from 'mobx';
-import { HttpResCode, type ServerResponse } from '@vesoft-inc/studio-core/contracts';
-import type { NodeObject } from '@vesoft-inc/force-graph';
+import { HttpResCode, type ServerResponse } from '@nebula-contrib/studio-core/contracts';
+import type { NodeObject } from '@nebula-contrib/force-graph';
 import ConsoleController from '../console/ConsoleController';
 import SchemaController from '../schema/SchemaController';
 import type { GraphWorkspaceStore } from '../graph/stores/workspace';

@@ -11,8 +11,8 @@ import { parseStudioVersion } from './release-channel-policy.mjs';
 const root = new URL('../', import.meta.url);
 const registry = 'https://registry.npmjs.org';
 const repository = { type: 'git', url: 'git+https://github.com/vesoft-inc/nebula-ng-studio.git' };
-const coreName = '@vesoft-inc/studio-core';
-const uiName = '@vesoft-inc/studio-ui';
+const coreName = '@nebula-contrib/studio-core';
+const uiName = '@nebula-contrib/studio-ui';
 const packages = [coreName, uiName];
 
 async function readManifest(url) {
@@ -39,8 +39,8 @@ export function publicationManifest(source, coreVersion) {
   for (const dependencies of [manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies]) {
     for (const [dependency, range] of Object.entries(dependencies ?? {})) {
       if (
-        dependency === '@vesoft-inc/studio-ui-internal' ||
-        dependency === '@vesoft-inc/force-graph' ||
+        dependency === '@nebula-contrib/studio-ui-internal' ||
+        dependency === '@nebula-contrib/force-graph' ||
         /^(workspace|link|file):/.test(range)
       ) {
         throw new Error(`Unpublishable dependency in ${name}: ${dependency}@${range}`);
@@ -149,14 +149,25 @@ export async function publishPackages(artifacts, { inspect, publish, wait, repor
       // A lost response can follow a committed publish. Read back before reporting failure.
       publishError = error;
     }
-    for (let attempt = 0; attempt < 6; attempt++) {
-      if (published(artifact, await inspect(artifact.name))) {
-        await report(`${spec} published with tag ${tag}`);
-        break;
+    // npm may accept a publish minutes before its scan makes the version installable.
+    // Keep the shorter lost-response check when the CLI itself failed.
+    const retries = publishError ? 5 : 60;
+    const interval = publishError ? 2_000 : 15_000;
+    for (let attempt = 0; ; attempt++) {
+      if (published(artifact, await inspect(artifact.name))) break;
+      if (attempt === retries) {
+        if (publishError) throw publishError;
+        throw new Error(
+          `npm accepted ${spec} but it is not visible yet. Check the npm package status before retrying. ` +
+            'Once visible, rerun with the same tarballs to resume.'
+        );
       }
-      if (attempt === 5) throw publishError ?? new Error(`${spec} not visible after publishing`);
-      await wait();
+      if (!publishError && attempt === 0) {
+        await report(`Waiting for ${spec} on npm. Publication scans can take several minutes.`);
+      }
+      await wait(interval);
     }
+    await report(`${spec} published with tag ${tag}`);
   }
 }
 
@@ -179,7 +190,7 @@ async function publish(directory) {
           stdio: 'inherit',
         }
       ),
-    wait: () => delay(2_000),
+    wait: delay,
     report: async (message) => {
       console.log(message);
       if (process.env.GITHUB_STEP_SUMMARY) {

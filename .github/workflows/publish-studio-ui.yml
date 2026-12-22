@@ -36,10 +36,10 @@ jobs:
       - name: Build and check shared packages
         run: |
           pnpm build:studio-ui
-          pnpm --filter @vesoft-inc/studio-core check:boundaries --dist
-          pnpm --filter @vesoft-inc/studio-ui-internal check:boundaries --dist
-          pnpm --filter @vesoft-inc/studio-ui check:boundaries --dist
-          pnpm --filter @vesoft-inc/studio-ui check:api
+          pnpm --filter @nebula-contrib/studio-core check:boundaries --dist
+          pnpm --filter @nebula-contrib/studio-ui-internal check:boundaries --dist
+          pnpm --filter @nebula-contrib/studio-ui check:boundaries --dist
+          pnpm --filter @nebula-contrib/studio-ui check:api
 
       - name: Pack public artifacts
         run: |

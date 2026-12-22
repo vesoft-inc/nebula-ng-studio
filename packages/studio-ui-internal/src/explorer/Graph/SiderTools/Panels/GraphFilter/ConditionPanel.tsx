@@ -12,7 +12,7 @@ import {
   DescGraphTypeResult,
   DescNodeTypeResult,
   GraphEntityType,
-} from '@vesoft-inc/studio-core/contracts';
+} from '@nebula-contrib/studio-core/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { OperatorType } from '../../../../../graph/constants';
 import { ConditionFilter } from '../../../../../graph/types/index';

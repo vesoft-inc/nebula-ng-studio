@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AxiosInstance } from 'axios';
-import type { ServerResponse } from '@vesoft-inc/studio-core/contracts';
+import type { ServerResponse } from '@nebula-contrib/studio-core/contracts';
 import { createStudioServerSchemaEditorServices, createStudioServerSchemaServices } from './index';
 import {
   schemaLayoutConfigKey,

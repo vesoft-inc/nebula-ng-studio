@@ -1,11 +1,11 @@
 import { computed, makeAutoObservable, observable } from 'mobx';
 import i18n, { Language } from '@studio/utils/i18n';
 import { connect, disconnect, fetchUserInfo, oauth2Connect } from '@studio/services';
-import { IUserInfo } from '@vesoft-inc/studio-ui-internal/schema/types';
+import { IUserInfo } from '@nebula-contrib/studio-ui-internal/schema/types';
 import { LANG_KEY } from '@studio/utils/constant';
-import { LocalStorageUtil } from '@vesoft-inc/studio-core/browser';
+import { LocalStorageUtil } from '@nebula-contrib/studio-core/browser';
 import { brandConfig } from '@studio/utils';
-import { encrypt } from '@vesoft-inc/studio-core/crypto';
+import { encrypt } from '@nebula-contrib/studio-core/crypto';
 import { sessionRequests } from '@studio/services/sessionRequests';
 
 export class CommonStore {

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
-import { LinkObject, NodeObject } from '@vesoft-inc/force-graph';
+import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 import { onPointerMove } from '../../utils/helpers';
 import { removeNullCharacters } from '../../utils/helpers';
 import { EdgeValue, VertexValue } from '../../types/index';
