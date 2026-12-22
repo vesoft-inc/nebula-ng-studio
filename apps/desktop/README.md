@@ -165,9 +165,11 @@ logs/                desktop.log, server-stdout.log, Go server logs
 window-state.json
 ```
 
-Development launches use a separate `NebulaGraph Studio Dev` directory. Override with
-`STUDIO_DESKTOP_USER_DATA`. Delete the folder to reset the desktop app (this does not
-touch your NebulaGraph data).
+Development launches use a separate `NebulaGraph Studio Dev` directory. Set
+`STUDIO_DESKTOP_USER_DATA` to override the profile for normal launches. The database
+and logs stay under that directory even if its name contains a literal `$`. Quote
+the path in your shell to prevent expansion. Deleting this folder resets the
+desktop app and leaves your NebulaGraph data untouched.
 
 The bundled server binds to `127.0.0.1` only. Port `7001` is preferred so the browser
 origin stays stable for localStorage preferences. If `7001` is
@@ -222,10 +224,12 @@ A future macOS Developer ID release needs:
   default browser. Cross-origin redirects and new Electron windows are blocked. Only
   the active Studio main frame can request sanitized clipboard writes. Clipboard reads
   are denied.
-- `--smoke-test` starts the backend with a temporary data directory, renders `/login`,
+- `--smoke-test` ignores `STUDIO_DESKTOP_USER_DATA` and creates a fresh profile for
+  every run. It starts the backend, renders `/login`,
   waits for the address, password and submit controls to be visible, attempts to
   capture `smoke-login.png`, prints a `DESKTOP_SMOKE_RESULT` JSON line, and exits.
-  `pnpm desktop:verify` uses this to validate a packaged build end to end.
+  `pnpm desktop:verify` keeps per-run evidence under `apps/desktop/.smoke/` and
+  checks that the server created the SQLite database inside that run's profile.
 
 ## Current limitations
 

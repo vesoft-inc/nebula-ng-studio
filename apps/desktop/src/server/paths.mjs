@@ -1,5 +1,20 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+
+export function createUserDataDir({ smoke, defaultDir, env = process.env }) {
+  if (smoke) {
+    // Smoke runs skip the instance lock. Never reuse a profile, even when
+    // launched from a shell with STUDIO_DESKTOP_USER_DATA set.
+    const dir = env.STUDIO_DESKTOP_SMOKE_DIR;
+    if (!dir) return fs.mkdtempSync(path.join(os.tmpdir(), 'studio-smoke-'));
+    fs.mkdirSync(dir, { mode: 0o700 });
+    return dir;
+  }
+  const dir = env.STUDIO_DESKTOP_USER_DATA || defaultDir;
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  return dir;
+}
 
 export function serverBinaryName(platform = process.platform) {
   return platform === 'win32' ? 'studio.exe' : 'studio';

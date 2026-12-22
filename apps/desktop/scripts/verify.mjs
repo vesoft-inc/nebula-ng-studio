@@ -204,21 +204,17 @@ function smokeCommand(layout, skipSandbox) {
 }
 
 async function smokeTest(layout, { skipSandbox, appImage }) {
-  const smokeDir = path.join(SMOKE_ROOT, `${PLATFORM}-${layout.arch}${appImage ? '-appimage' : ''}`);
+  fs.mkdirSync(SMOKE_ROOT, { recursive: true });
+  const prefix = `${PLATFORM}-${layout.arch}${appImage ? '-appimage' : ''}-`;
+  const runDir = fs.mkdtempSync(path.join(SMOKE_ROOT, prefix));
+  // Exercise the real server's YAML loading with a literal dollar in the path.
+  const smokeDir = path.join(runDir, 'profile$STUDIO_SMOKE');
   // cleanupStaleServer ignores the random part of an AppImage mount name,
   // but still requires the same parent, server path and smoke config.
   const resources = appImage
     ? path.join(process.env.TMPDIR || '/tmp', '.mount_AppImage', 'resources')
     : layout.resources;
   const serverBinary = path.join(resources, 'server', SERVER_BINARY_NAME);
-  await cleanupStaleServer({
-    userDataDir: smokeDir,
-    binaryPath: serverBinary,
-    logger: console,
-    platform: PLATFORM,
-  });
-  fs.rmSync(smokeDir, { recursive: true, force: true });
-  fs.mkdirSync(smokeDir, { recursive: true });
 
   const executable = appImage ?? layout.executable;
   const { command, args } = smokeCommand({ ...layout, executable }, skipSandbox);
@@ -227,7 +223,7 @@ async function smokeTest(layout, { skipSandbox, appImage }) {
     encoding: 'utf8',
     timeout: 120_000,
     maxBuffer: 10 * 1024 * 1024,
-    env: { ...process.env, STUDIO_DESKTOP_USER_DATA: smokeDir },
+    env: { ...process.env, STUDIO_DESKTOP_SMOKE_DIR: smokeDir },
   });
   await cleanupStaleServer({
     userDataDir: smokeDir,
@@ -264,6 +260,7 @@ async function smokeTest(layout, { skipSandbox, appImage }) {
     );
   }
 
+  assertFile(path.join(smokeDir, 'data', 'studio.db'), 'Smoke profile database');
   const ci = process.env.CI === 'true';
   if (!payload.screenshot || !fs.existsSync(payload.screenshot)) {
     if (!ci) fail(`Smoke screenshot was not written: ${payload.screenshot ?? '(unset)'}`);

@@ -43,7 +43,10 @@ Run `pnpm desktop:test` for the shell and packaging tests. Run `pnpm desktop:bui
 and `pnpm desktop:verify` on the target platform for installer and smoke checks.
 On Linux, launch both the unpacked application and the checksummed AppImage under
 Xvfb with FUSE available. Use `pnpm desktop:verify --dir` only for directory builds.
-Each smoke test must see the login controls on `/login` even when CI cannot capture
+Each smoke test must use a fresh profile even if `STUDIO_DESKTOP_USER_DATA` points
+at a running instance. Only clean up the backend belonging to that test run.
+Check that the bundled server creates `data/studio.db` under the literal profile
+path and that the login controls appear on `/login` even when CI cannot capture
 a screenshot. A missing Web entry script must fail the test. Verify a full
 restart separately from a window reopen. The [server session](STUDIO-SERVER.md)
 ends when the bundled process exits. See the [desktop guide](../../apps/desktop/README.md).

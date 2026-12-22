@@ -3,9 +3,43 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { resolveServerLayout, serverBinaryName, validateServerLayout } from '../src/server/paths.mjs';
+import {
+  createUserDataDir,
+  resolveServerLayout,
+  serverBinaryName,
+  validateServerLayout,
+} from '../src/server/paths.mjs';
 
 const isWindows = process.platform === 'win32';
+
+test('smoke ignores an active user profile and allocates a new directory for every launch', (t) => {
+  const active = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-active-'));
+  const dirs = new Set([active]);
+  t.after(() => {
+    for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const env = { STUDIO_DESKTOP_USER_DATA: active };
+  const pidFile = path.join(active, 'server.pid');
+  fs.writeFileSync(pidFile, '12345');
+  assert.equal(createUserDataDir({ smoke: false, env }), active);
+  for (let i = 0; i < 2; i++) {
+    const dir = createUserDataDir({ smoke: true, env });
+    assert.ok(!dirs.has(dir));
+    dirs.add(dir);
+    assert.deepEqual(fs.readdirSync(dir), []);
+  }
+  assert.equal(fs.readFileSync(pidFile, 'utf8'), '12345');
+});
+
+test('the verifier can request a fresh smoke directory but cannot reuse an existing one', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-verify-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'profile');
+  const env = { STUDIO_DESKTOP_SMOKE_DIR: dir, STUDIO_DESKTOP_USER_DATA: root };
+  assert.equal(createUserDataDir({ smoke: true, env }), dir);
+  assert.throws(() => createUserDataDir({ smoke: true, env }), { code: 'EEXIST' });
+  assert.equal(createUserDataDir({ smoke: false, env }), root);
+});
 
 test('serverBinaryName uses the Windows executable extension', () => {
   assert.equal(serverBinaryName('darwin'), 'studio');

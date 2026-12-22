@@ -1,6 +1,5 @@
 import { app, dialog, shell } from 'electron';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { parseExternalStudioUrl } from './external-url.mjs';
 import { createLogger, tailFile } from './logging.mjs';
@@ -8,27 +7,23 @@ import { buildApplicationMenu } from './menu.mjs';
 import { configureSession, hardenWebContents } from './session.mjs';
 import { chooseServerPort, DEFAULT_PORT, UserQuitError } from './server/config.mjs';
 import { cleanupStaleServer, ServerManager } from './server/manager.mjs';
-import { describeServerLayout, resolveServerLayout, validateServerLayout } from './server/paths.mjs';
+import { createUserDataDir, describeServerLayout, resolveServerLayout, validateServerLayout } from './server/paths.mjs';
 import { createMainWindow, loadSplash } from './window.mjs';
 
 const APP_NAME = 'NebulaGraph Studio';
 const APP_ID = 'com.vesoft.nebula.studio';
 const DEV_APP_NAME = 'NebulaGraph Studio Dev';
 const SMOKE = process.argv.includes('--smoke-test');
-const USER_DATA_OVERRIDE = process.env.STUDIO_DESKTOP_USER_DATA;
-const DEFAULT_SMOKE_DIR = path.join(os.tmpdir(), 'NebulaGraph Studio Smoke');
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 app.setName(APP_NAME);
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
-const appDataDir = app.getPath('appData');
-const userDataDir =
-  USER_DATA_OVERRIDE || (SMOKE ? DEFAULT_SMOKE_DIR : path.join(appDataDir, app.isPackaged ? APP_NAME : DEV_APP_NAME));
-
-if (SMOKE && !USER_DATA_OVERRIDE) fs.rmSync(userDataDir, { recursive: true, force: true });
-fs.mkdirSync(userDataDir, { recursive: true });
+const userDataDir = createUserDataDir({
+  smoke: SMOKE,
+  defaultDir: path.join(app.getPath('appData'), app.isPackaged ? APP_NAME : DEV_APP_NAME),
+});
 app.setPath('userData', userDataDir);
 app.setPath('logs', path.join(userDataDir, 'logs'));
 if (SMOKE) {
@@ -381,7 +376,7 @@ async function boot() {
   }
 
   logger.info(`Desktop boot: app=${readAppVersion()} packaged=${app.isPackaged} layout=${layout.kind}`);
-  await cleanupStaleServer({ userDataDir, binaryPath: layout.binary, logger });
+  if (!SMOKE) await cleanupStaleServer({ userDataDir, binaryPath: layout.binary, logger });
 
   let portInfo;
   try {
