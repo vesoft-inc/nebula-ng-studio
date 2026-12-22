@@ -9,6 +9,10 @@ export default [
   {
     ignores: [
       '**/dist/**',
+      'apps/desktop/build/**',
+      'apps/desktop/release/**',
+      'apps/desktop/.smoke/**',
+      '.cache/**',
       'test-results/**',
       '**/routeTree.gen.ts',
       '**/.temp/**',

@@ -115,6 +115,11 @@ func TestParseDSNUsesDatabaseSettings(t *testing.T) {
 	})
 }
 
+func TestSQLiteFileDSNDriveLetter(t *testing.T) {
+	require.Equal(t, "file:///C:/Users/Test%20User/Studio%23/data/studio.db?cache=shared&mode=rwc&_busy_timeout=10000",
+		sqliteFileDSN("C:/Users/Test User/Studio#/data/studio.db"))
+}
+
 func TestSQLiteOpensConfiguredFileWithBusyTimeout(t *testing.T) {
 	t.Chdir(t.TempDir())
 	name := filepath.Join("data", "报表 #?%2F.db")

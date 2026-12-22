@@ -1,5 +1,7 @@
 pnpm-lock.yaml
 .turbo
+.pnpm-store/**
+.cache/**
 /test-results/
 apps/web/index.html
 **/*.md
@@ -9,5 +11,8 @@ docs/local/**
 **/.temp/**
 **/.types/**
 apps/server/assets/public/**
+apps/desktop/build/**
+apps/desktop/release/**
+apps/desktop/.smoke/**
 
 **/routeTree.gen.ts

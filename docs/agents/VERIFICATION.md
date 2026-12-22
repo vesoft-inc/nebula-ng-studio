@@ -35,7 +35,27 @@ Web/GUI each maintain their own generated `routeTree.gen.ts`. Generate them with
 
 ## Workspace tests
 
-Run `pnpm test` for all six Vitest suites. The command runs one package at a time with up to two workers to keep DOM-heavy suites within their existing deadlines on four-core runners. Use `pnpm --filter <package> test` for a single workspace.
+Run `pnpm test` for the six Vitest suites and the Desktop Node tests. The command runs one package at a time with up to two workers to keep DOM-heavy suites within their existing deadlines on four-core runners. Use `pnpm --filter <package> test` for a single workspace.
+
+## Desktop
+
+Run `pnpm desktop:test` for the shell and packaging tests. Run `pnpm desktop:build`
+and `pnpm desktop:verify` on the target platform for installer and smoke checks.
+On Linux, launch both the unpacked application and the checksummed AppImage under
+Xvfb with FUSE available. Use `pnpm desktop:verify --dir` only for directory builds.
+Each smoke test must use a fresh profile even if `STUDIO_DESKTOP_USER_DATA` points
+at a running instance. Only clean up the backend belonging to that test run.
+Check that the bundled server creates `data/studio.db` under the literal profile
+path and that the login controls appear on `/login` even when CI cannot capture
+a screenshot. A missing Web entry script must fail the test. Verify a full
+restart separately from a window reopen. The [server session](STUDIO-SERVER.md)
+ends when the bundled process exits. See the [desktop guide](../../apps/desktop/README.md).
+
+Run `pnpm test:release-policy` for desktop download links and release staging.
+The release candidate must include five desktop packages and their five individual
+SHA-256 files in addition to the twelve Linux server assets. Check that the draft
+links use the selected tag and point to the attached files. Targets predating the
+desktop app retain the server-only manifest.
 
 ## Browser regression
 
@@ -47,7 +67,7 @@ The [advisory browser workflow](../../.github/workflows/browser-regression.yml) 
 
 - Match fixture responses to the identity and resource in the actual request. Delay selected responses to exercise cancellation, session changes and recovery.
 - Verify saved data through a fresh read after navigation or reload. Use the live suite to check real persistence independently of the fixture.
-- Drive the canvas with mouse input. Assert the rendered result using geometry, opacity or decoded image pixels so the test detects a wrong layout, missing entity or blank export.
+- Drive the canvas with mouse input. For SVG edges, wait for the screen geometry to settle after automatic fitting and hit-test the path before clicking. Assert the rendered result using geometry, opacity or decoded image pixels so the test detects a wrong layout, missing entity or blank export.
 
 Run `pnpm test:e2e:live` separately against English-language test deployments. Missing configuration reports the affected scenarios as skipped. Live tracing, screenshots and video are disabled.
 

@@ -6,8 +6,8 @@
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "dev": "NODE_ENV=development vite",
-    "build": "pnpm routes:generate && NODE_ENV=production vite build",
+    "dev": "cross-env NODE_ENV=development vite",
+    "build": "pnpm routes:generate && cross-env NODE_ENV=production vite build",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{ts,tsx,js,jsx}\"",
     "lint:types": "pnpm routes:generate && node --stack-size=8192 ../../node_modules/typescript/bin/tsc -b --noEmit",
@@ -41,6 +41,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react-swc": "^3.5.0",
+    "cross-env": "^7.0.3",
     "vite": "^5.2.6",
     "vite-plugin-ejs": "^1.7.0",
     "vitest": "^2.1.9",

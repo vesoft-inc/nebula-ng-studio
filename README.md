@@ -47,6 +47,28 @@ DEB, RPM, and Linux tar archives are available from [GitHub Releases](https://gi
 
 See [`deploy/linux-packages.md`](deploy/linux-packages.md) for native package installation and upgrades, [`deploy/linux-tar.md`](deploy/linux-tar.md) for self-contained archives, and [`deploy/docker.md`](deploy/docker.md) for containers.
 
+### Desktop app
+
+The desktop app runs the Studio server locally. Choose your platform under **Desktop Downloads**
+in [GitHub Releases](https://github.com/vesoft-inc/nebula-ng-studio/releases). Each package has a matching `.sha256` file.
+
+To build the desktop app from source, run the following commands on the target platform.
+
+```bash
+pnpm install
+pnpm desktop:build
+```
+
+Choose a desktop package from `apps/desktop/release/` for your platform.
+
+- **macOS** — Use the `.dmg` for Apple Silicon (arm64) or Intel (x64).
+- **Windows x64** — Use the NSIS `.exe` installer or extract the `.zip` to run without installing.
+- **Linux x64** — Make the `.AppImage` executable with `chmod +x` and run it on a system with FUSE support.
+
+The [desktop workflow](.github/workflows/desktop.yml) builds Windows and Linux packages
+on native runners because the Go server uses CGO. See the [desktop guide](apps/desktop/README.md)
+for prerequisites, all build outputs, data locations, and signing details.
+
 ## ⚙️ Configuration
 
 Studio reads a YAML configuration file. Its location depends on the deployment:
@@ -67,6 +89,9 @@ Configuration values may reference environment variables with `$VAR` or `${VAR}`
 | Native DEB/RPM     | Ubuntu 22.04/24.04, Debian 12/13, Rocky Linux 9/10 on amd64/arm64            | Ubuntu 20.04, CentOS 7, RHEL and AlmaLinux are not fully tested.                             |
 | Native tar         | Linux amd64/arm64 with glibc 2.17+                                           | Alpine and other musl-based systems require the container image.                             |
 | Container          | Linux containers on amd64/arm64, Docker Engine 20.10+, Docker Compose v2.20+ | macOS and Windows are supported through Docker Desktop or WSL2. Compose v1 is not supported. |
+| macOS desktop      | macOS 13+ on Apple Silicon (arm64) or Intel (x64)                            | Ad-hoc signed, not notarized.                                                                |
+| Windows desktop    | Windows 10+ x64                                                              | Unsigned NSIS installer. SmartScreen may warn.                                               |
+| Linux desktop      | Linux x64                                                                    | Unsigned. Requires the usual Electron desktop libraries.                                     |
 
 ## 🛠️ Troubleshooting
 

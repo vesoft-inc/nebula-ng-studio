@@ -17,6 +17,16 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// sqliteFileDSN receives an absolute path with forward slashes.
+func sqliteFileDSN(filename string) string {
+	// A Windows drive must be in the URI path (file:///C:/...), not the host.
+	if !strings.HasPrefix(filename, "/") {
+		filename = "/" + filename
+	}
+	fileURI := url.URL{Scheme: "file", Path: filename, RawQuery: "cache=shared&mode=rwc&_busy_timeout=10000"}
+	return fileURI.String()
+}
+
 func ParseDSN(opts config.Config) (dsn string, err error) {
 	switch opts.Database.Dialect {
 	case "mysql":
@@ -37,8 +47,7 @@ func ParseDSN(opts config.Config) (dsn string, err error) {
 		if err != nil {
 			return "", errors.Wrap(err, "resolve sqlite database path")
 		}
-		fileURI := url.URL{Scheme: "file", Path: filepath.ToSlash(filename), RawQuery: "cache=shared&mode=rwc&_busy_timeout=10000"}
-		dsn = fileURI.String()
+		dsn = sqliteFileDSN(filepath.ToSlash(filename))
 
 	default:
 		return "", errors.Errorf("unrecognized dialect: %s", opts.Database.Dialect)
