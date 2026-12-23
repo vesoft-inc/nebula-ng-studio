@@ -49,25 +49,9 @@ See [`deploy/linux-packages.md`](deploy/linux-packages.md) for native package in
 
 ### Desktop app
 
-The desktop app runs the Studio server locally. Choose your platform under **Desktop Downloads**
-in [GitHub Releases](https://github.com/vesoft-inc/nebula-ng-studio/releases). Each package has a matching `.sha256` file.
+Download Studio for macOS, Windows, or Linux under **Desktop Downloads** in [GitHub Releases](https://github.com/vesoft-inc/nebula-ng-studio/releases). The app runs the Studio server locally.
 
-To build the desktop app from source, run the following commands on the target platform.
-
-```bash
-pnpm install
-pnpm desktop:build
-```
-
-Choose a desktop package from `apps/desktop/release/` for your platform.
-
-- **macOS** — Use the `.dmg` for Apple Silicon (arm64) or Intel (x64).
-- **Windows x64** — Use the NSIS `.exe` installer or extract the `.zip` to run without installing.
-- **Linux x64** — Make the `.AppImage` executable with `chmod +x` and run it on a system with FUSE support.
-
-The [desktop workflow](.github/workflows/desktop.yml) builds Windows and Linux packages
-on native runners because the Go server uses CGO. See the [desktop guide](apps/desktop/README.md)
-for prerequisites, all build outputs, data locations, and signing details.
+See the [desktop guide](apps/desktop/README.md) for system requirements and build instructions.
 
 ## ⚙️ Configuration
 
@@ -100,8 +84,6 @@ See the [troubleshooting guide](deploy/troubleshooting.md).
 ## 🤝 Contributing
 
 See the [contributing guide](CONTRIBUTING.md).
-
-Shared UI code is organized into [Studio UI](docs/agents/STUDIO-UI.md) for controlled public APIs and [Studio UI Internal](docs/agents/STUDIO-UI-INTERNAL.md) for the implementation used by Web/GUI. [Studio Core](docs/agents/STUDIO-CORE.md) supplies shared protocols and utilities.
 
 ## 📄 License
 

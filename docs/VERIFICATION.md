@@ -49,21 +49,25 @@ Check that the bundled server creates `data/studio.db` under the literal profile
 path and that the login controls appear on `/login` even when CI cannot capture
 a screenshot. A missing Web entry script must fail the test. Verify a full
 restart separately from a window reopen. The [server session](STUDIO-SERVER.md)
-ends when the bundled process exits. See the [desktop guide](../../apps/desktop/README.md).
+ends when the bundled process exits. See the [desktop guide](../apps/desktop/README.md).
 
-Run `pnpm test:release-policy` for desktop download links and release staging.
+## Release downloads
+
+Run `pnpm test:release-policy` for Web and desktop download links and release staging.
 The release candidate must include five desktop packages and their five individual
 SHA-256 files in addition to the twelve Linux server assets. Check that the draft
-links use the selected tag and point to the attached files. Targets predating the
-desktop app retain the server-only manifest.
+links use the selected tag and point to the attached files. **Web Downloads** lists
+DEB, RPM, and tar.gz packages for amd64 and arm64 from the verified manifest.
+It appears after **Desktop Downloads** and before **Changes**. Targets predating
+the desktop app retain the server-only manifest and show only the Web table.
 
 ## Browser regression
 
-Run `pnpm build:server`, `pnpm test:e2e:install` and `pnpm test:e2e:server` to check the production login page. Playwright starts two local Go Server processes on ports 4176 and 4177. Both serve the same staged Web build from `apps/server/assets/public`, one at the root and one under `/studio`. The [login regression](../../e2e/server/login.spec.ts) checks the browser's module and stylesheet responses and waits for the form to render. It requires no Graphd credentials.
+Run `pnpm build:server`, `pnpm test:e2e:install` and `pnpm test:e2e:server` to check the production login page. Playwright starts two local Go Server processes on ports 4176 and 4177. Both serve the same staged Web build from `apps/server/assets/public`, one at the root and one under `/studio`. The [login regression](../e2e/server/login.spec.ts) checks the browser's module and stylesheet responses and waits for the form to render. It requires no Graphd credentials.
 
 Build Web and GUI with Vite, then run `pnpm test:e2e:install`, `pnpm test:e2e:types` and `pnpm test:e2e`. Playwright serves the built apps on loopback with mocked HTTP. Web exercises the `/studio` deployment prefix and Studio Server responses. GUI exercises its native Console protocol. Use `--project=web` or `--project=gui` to select a host, and `pnpm test:e2e --list` to list current scenarios.
 
-The [advisory browser workflow](../../.github/workflows/browser-regression.yml) runs on pull requests for pre-merge feedback and on pushes to `main` to check the merged result. Failures produce a warning and job summary, with available screenshots and traces retained in the `browser-regression` artifact for seven days. Keep the advisory job outside the branch's required status checks.
+The [advisory browser workflow](../.github/workflows/browser-regression.yml) runs on pull requests for pre-merge feedback and on pushes to `main` to check the merged result. Failures produce a warning and job summary, with available screenshots and traces retained in the `browser-regression` artifact for seven days. Keep the advisory job outside the branch's required status checks.
 
 - Match fixture responses to the identity and resource in the actual request. Delay selected responses to exercise cancellation, session changes and recovery.
 - Verify saved data through a fresh read after navigation or reload. Use the live suite to check real persistence independently of the fixture.
@@ -76,9 +80,9 @@ Run `pnpm test:e2e:live` separately against English-language test deployments. M
 | Web        | `STUDIO_INTEGRATION_BASE_URL` (deployed Web URL including its prefix), `STUDIO_INTEGRATION_GRAPHD_ADDRESS` (host and port), `STUDIO_INTEGRATION_GRAPHD_USERNAME`, `STUDIO_INTEGRATION_GRAPHD_PASSWORD` | Set `STUDIO_INTEGRATION_WRITE_SCHEMA` to a dedicated test schema with permission to create and drop graphs and graph types. The Explorer scenario also needs Studio snapshot storage. `STUDIO_INTEGRATION_GRAPH_TYPE` enables the existing graph-list readback case with the specified graph type. |
 | GUI        | `GUI_INTEGRATION_BASE_URL` (deployment root before `/ui/console`), `GUI_INTEGRATION_USERNAME`, `GUI_INTEGRATION_PASSWORD`                                                                              | Set `GUI_INTEGRATION_LONG_QUERY` to a cancellable read-only query for the test account to exercise remote cancellation.                                                                                                                                                                            |
 
-The [Web live workflows](../../e2e/live/deployments.spec.ts) wait for Console after signing in, then navigate to the target page. The Schema smoke test accepts both populated and empty GraphType lists. The canvas workflow opens the editor from the selected Schema, verifies the DDL preview, and checks saved Graphd metadata in separate Studio Server requests. The Explorer workflow queries a temporary graph through Console, saves a selection, and verifies its schema, nodes, directed edge, and selection from a fresh page. The tests use unique names and clean up the resources they create.
+The [Web live workflows](../e2e/live/deployments.spec.ts) wait for Console after signing in, then navigate to the target page. The Schema smoke test accepts both populated and empty GraphType lists. The canvas workflow opens the editor from the selected Schema, verifies the DDL preview, and checks saved Graphd metadata in separate Studio Server requests. The Explorer workflow queries a temporary graph through Console, saves a selection, and verifies its schema, nodes, directed edge, and selection from a fresh page. The tests use unique names and clean up the resources they create.
 
-Run the [comment browser scenarios](../../e2e/web/schema-comments.spec.ts) with `pnpm test:e2e --project=web e2e/web/schema-comments.spec.ts`. They cover editing and clearing graph and graph type comments from list dialogs, staying on the list after saving, title tooltips for visible and truncated names with or without comments, dialog sizing on desktop and narrow screens, two-line card previews with aligned titles and single-row metadata, immediate updates after saving and list queries without per-card requests. The canvas cases verify single-row comment editors, neutral **More settings** buttons without comment previews, aligned comment cells with full text in the details popover, complete property types and key state without extra DDL reads. The [Schema workflows](../../e2e/web/schema.spec.ts) verify that creating a graph from the sidebar preserves an unfinished model. The [canvas workflows](../../e2e/web/schema-canvas.spec.ts) check immediate layout restoration and sidebar selection after a rename.
+Run the [comment browser scenarios](../e2e/web/schema-comments.spec.ts) with `pnpm test:e2e --project=web e2e/web/schema-comments.spec.ts`. They cover editing and clearing graph and graph type comments from list dialogs, staying on the list after saving, title tooltips for visible and truncated names with or without comments, dialog sizing on desktop and narrow screens, two-line card previews with aligned titles and single-row metadata, immediate updates after saving and list queries without per-card requests. The canvas cases verify single-row comment editors, neutral **More settings** buttons without comment previews, aligned comment cells with full text in the details popover, complete property types and key state without extra DDL reads. The [Schema workflows](../e2e/web/schema.spec.ts) verify that creating a graph from the sidebar preserves an unfinished model. The [canvas workflows](../e2e/web/schema-canvas.spec.ts) check immediate layout restoration and sidebar selection after a rename.
 
 The Web fixture supplies Graphd's `coreVersion` through user info and rejects unexpected `SHOW VERSION` requests. Only the fallback scenario supplies an unreadable login version and expects one probe.
 
@@ -88,7 +92,7 @@ In a configured test deployment, run `pnpm test:e2e:live -g 'round-trips comment
 
 Web `pnpm dev` starts only the frontend and proxies `/api` to `127.0.0.1:7001`; run `pnpm dev:server` separately. `/api-studio/health` confirms only Server availability; Server establishes the Graphd connection. GUI `pnpm dev:gui` uses its own protocol and GUI_API_TARGET.
 
-See [CONTRIBUTING](../../CONTRIBUTING.md) for Go tests, scratch-directory generation with pinned goctl, mockgen, and optional Graphd integration. Handlers contain manual customizations; never overwrite them through in-place regeneration. Delivery/version changes run `pnpm test:release-policy`.
+See [CONTRIBUTING](../CONTRIBUTING.md) for Go tests, scratch-directory generation with pinned goctl, mockgen, and optional Graphd integration. Handlers contain manual customizations; never overwrite them through in-place regeneration. Delivery/version changes run `pnpm test:release-policy`.
 
 ## Manual npm release
 
@@ -101,8 +105,8 @@ After the package checks above, run `node scripts/studio-ui-release.mjs pack dis
 For documentation changes, check links, commands, and Markdown. Validate changed code examples directly. Markdown is ignored by default, so check it explicitly:
 
 ```sh
-pnpm exec prettier --check --ignore-path /dev/null AGENTS.md 'docs/agents/*.md'
+pnpm exec prettier --check --ignore-path /dev/null AGENTS.md 'docs/*.md'
 git diff --check
 ```
 
-General PR checks follow [CONTRIBUTING](../../CONTRIBUTING.md) and [CI](../../.github/workflows/ci.yml).
+General PR checks follow [CONTRIBUTING](../CONTRIBUTING.md) and [CI](../.github/workflows/ci.yml).

@@ -17,7 +17,7 @@
     "desktop:build": "pnpm --filter nebula-studio-desktop build",
     "desktop:verify": "pnpm --filter nebula-studio-desktop verify",
     "desktop:test": "pnpm --filter nebula-studio-desktop test",
-    "test:release-policy": "node --test scripts/release-channel-policy.test.mjs scripts/native-package-version.test.mjs scripts/release-notes-base.test.mjs scripts/release-desktop.test.mjs scripts/studio-ui-release.test.mjs",
+    "test:release-policy": "node --test scripts/release-channel-policy.test.mjs scripts/native-package-version.test.mjs scripts/release-notes-base.test.mjs scripts/release-desktop.test.mjs scripts/release-web.test.mjs scripts/studio-ui-release.test.mjs",
     "test:server": "go -C apps/server test ./...",
     "test:e2e:install": "playwright install chromium",
     "test:e2e": "playwright test",

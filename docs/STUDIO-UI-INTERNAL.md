@@ -33,9 +33,9 @@ Snapshot codecs operate on plain data. Decoding migrates legacy edge IDs. Restor
 
 Reapply active filters on graph queries, property edits and history restores, preserving unrelated manual dismissals. Hide an edge when either endpoint is hidden, including while the renderer still holds endpoint IDs.
 
-For Explorer's GPU layout, check that the browser can create a WebGL context with the required extensions. Fall back to CPU layout when that check fails and release the loading overlay when layout ends. [Layout regression](../../e2e/web/explorer-visuals.spec.ts)
+For Explorer's GPU layout, check that the browser can create a WebGL context with the required extensions. Fall back to CPU layout when that check fails and release the loading overlay when layout ends. [Layout regression](../e2e/web/explorer-visuals.spec.ts)
 
-On the Schema canvas, let React Flow hit-test overlapping handles. Configure one to start and the other to end a connection, and use the reported source and target IDs. [Connection regression](../../e2e/web/schema-canvas.spec.ts)
+On the Schema canvas, let React Flow hit-test overlapping handles. Configure one to start and the other to end a connection, and use the reported source and target IDs. [Connection regression](../e2e/web/schema-canvas.spec.ts)
 
 ### Schema and graph comments
 
@@ -63,7 +63,7 @@ Keep the graph type comment popover’s Cancel button free of underlines, includ
 
 - Reuse valid associations; recreate only on `ErrNotFound`. Serialize graph data before awaiting metadata; fill graph type and Schema information at creation and record the association.
 - Return null for data that cannot be explored. Throw service failures; an empty message delegates localized fallback text to the host. Check cancellation at each async stage to prevent late associations/navigation.
-- Do not load ExplorerController or introduce reverse imports from business modules. Web's [-exploreResult.ts](../../apps/web/src/routes/_app/console/-exploreResult.ts) is the host adapter.
+- Do not load ExplorerController or introduce reverse imports from business modules. Web's [-exploreResult.ts](../apps/web/src/routes/_app/console/-exploreResult.ts) is the host adapter.
 
 ## Provider and resources
 
