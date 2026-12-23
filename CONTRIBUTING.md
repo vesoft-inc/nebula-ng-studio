@@ -4,7 +4,7 @@ Thank you for contributing to NebulaGraph Studio.
 
 ## Repository guidance
 
-Read [AGENTS.md](AGENTS.md) for repository-wide rules and task-specific guides. Shared package contracts and lessons are maintained in [docs/agents](docs/agents).
+Read [AGENTS.md](AGENTS.md) for repository-wide rules and task-specific guides. Shared package contracts and lessons are maintained in [docs](docs).
 
 ## Tech stack
 

@@ -1,6 +1,6 @@
 # studio-ui: public contracts
 
-Exact Props and service signatures live in [services.ts](../../packages/studio-ui/src/services.ts), the [public entries](../../packages/studio-ui/public-api.json), and the [API report](../../packages/studio-ui/etc/studio-ui.api.md).
+Exact Props and service signatures live in [services.ts](../packages/studio-ui/src/services.ts), the [public entries](../packages/studio-ui/public-api.json), and the [API report](../packages/studio-ui/etc/studio-ui.api.md).
 
 ## Component granularity
 
@@ -24,7 +24,7 @@ Exact Props and service signatures live in [services.ts](../../packages/studio-u
 - Each StudioProvider permits one active instance of each workbench. `SchemaTreePanel` can share a Provider with a Schema list or detail view. `SnapshotList` and `ExplorerGraph` share one Explorer slot. Mount them on alternate routes, or use separate Providers to display both at once.
 - `UiProvider` disables CSS baseline by default and owns its modals. Import `/styles.css` once. Monaco themes apply to the entire page; editors must use a consistent mode.
 
-Evidence: [provider.test.tsx](../../packages/studio-ui/src/provider.test.tsx), [scope.ts](../../packages/studio-ui/src/internal/scope.ts).
+Evidence: [provider.test.tsx](../packages/studio-ui/src/provider.test.tsx), [scope.ts](../packages/studio-ui/src/internal/scope.ts).
 
 ## SchemaTree and SchemaTreePanel
 
@@ -38,7 +38,7 @@ Evidence: [provider.test.tsx](../../packages/studio-ui/src/provider.test.tsx), [
 
 Panel `collapsed=true` uses the selector's fixed heading. Schema creation attempts a refresh before `onSchemaCreated`; refresh failure does not undo successful creation. Creation does not switch Schema or navigate by default. Missing GraphType creation or view-all callbacks hide those actions. Loading failures offer local retry; creation failures retain the form; cancellation shows no failure message.
 
-Schema changes clear selection, expansion, and dialogs. Unmount stops page callbacks but retains shared data. A pending remote Schema switch still synchronizes the active scope after page unmount; identity/service replacement invalidates it. Consumers need no `observer`. See [Panel regressions](../../packages/studio-ui/src/schema-tree-panel.test.tsx).
+Schema changes clear selection, expansion, and dialogs. Unmount stops page callbacks but retains shared data. A pending remote Schema switch still synchronizes the active scope after page unmount; identity/service replacement invalidates it. Consumers need no `observer`. See [Panel regressions](../packages/studio-ui/src/schema-tree-panel.test.tsx).
 
 ## Explorer and handoff
 

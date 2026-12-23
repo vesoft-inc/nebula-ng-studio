@@ -303,6 +303,7 @@ jobs:
             sha256sum --check "${checksum}"
           done < <(grep -E '\.sha256$' expected-assets.txt)
           test "$(find . -maxdepth 1 -type f ! -name 'assets-*.txt' ! -name expected-assets.txt ! -name desktop-downloads.md | wc -l)" -eq "${expected_count}"
+          node "${GITHUB_WORKSPACE}/scripts/release-web.mjs" > web-downloads.md
 
           {
             echo '## Studio release approval preview'
@@ -800,6 +801,7 @@ jobs:
             if [ "${HAS_DESKTOP}" = true ]; then
               cat "${RUNNER_TEMP}/release-assets/desktop-downloads.md"
             fi
+            cat "${RUNNER_TEMP}/release-assets/web-downloads.md"
             echo '## Changes'
             echo
             if [ -n "${prev_tag}" ]; then

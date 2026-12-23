@@ -2,7 +2,7 @@
 
 This guide covers the TypeScript service adapters. Backend implementation constraints belong to [Studio Server](STUDIO-SERVER.md).
 
-The sole entry is `@nebula-contrib/studio-ui/adapters/studio-server`. [Factories and Options](../../packages/studio-ui/src/adapters/studio-server/index.ts) implement public domain services without runtime UI imports. Axios is an optional peer for this entry; other entries import neither its types nor its code.
+The sole entry is `@nebula-contrib/studio-ui/adapters/studio-server`. [Factories and Options](../packages/studio-ui/src/adapters/studio-server/index.ts) implement public domain services without runtime UI imports. Axios is an optional peer for this entry; other entries import neither its types nor its code.
 
 | Factory                                | Protocol and optional capabilities                                                                         |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -74,8 +74,8 @@ http.interceptors.response.use(
 
 ## Web ownership
 
-[StudioServerAdapters](../../apps/web/src/services/studioServer.ts) caches services by identity/Schema within the session, preserving layout queues across routes. Session invalidation cancels old requests and clears caches. A persistent SchemaController selects the current service at operation start through [schemaCatalog](../../apps/web/src/services/schemaCatalog.ts), rather than retaining the identity from before login.
+[StudioServerAdapters](../apps/web/src/services/studioServer.ts) caches services by identity/Schema within the session, preserving layout queues across routes. Session invalidation cancels old requests and clears caches. A persistent SchemaController selects the current service at operation start through [schemaCatalog](../apps/web/src/services/schemaCatalog.ts), rather than retaining the identity from before login.
 
-Web's Axios interceptor preserves HTTP responses. When no response arrives, it supplies `HTTP_CANCEL_CODE` for cancellation or `ErrUnknown` for other transport failures. A response from a superseded session also receives the cancellation code. The Web clients share large-integer parsing and session expiry handling. GQL wrappers retain per-request error presentation through `errTip` and `errMsgInterceptor`. [Web HTTP client](../../apps/web/src/services/fetcher.ts)
+Web's Axios interceptor preserves HTTP responses. When no response arrives, it supplies `HTTP_CANCEL_CODE` for cancellation or `ErrUnknown` for other transport failures. A response from a superseded session also receives the cancellation code. The Web clients share large-integer parsing and session expiry handling. GQL wrappers retain per-request error presentation through `errTip` and `errMsgInterceptor`. [Web HTTP client](../apps/web/src/services/fetcher.ts)
 
-Regressions: [services](../../packages/studio-ui/src/adapters/studio-server/services.test.ts), [config](../../packages/studio-ui/src/adapters/studio-server/config.test.ts), [layout](../../packages/studio-ui/src/adapters/studio-server/layout.test.ts), [Web sessions](../../apps/web/src/services/studioServer.test.ts).
+Regressions: [services](../packages/studio-ui/src/adapters/studio-server/services.test.ts), [config](../packages/studio-ui/src/adapters/studio-server/config.test.ts), [layout](../packages/studio-ui/src/adapters/studio-server/layout.test.ts), [Web sessions](../apps/web/src/services/studioServer.test.ts).
