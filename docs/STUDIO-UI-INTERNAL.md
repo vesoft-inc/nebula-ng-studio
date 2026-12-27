@@ -17,6 +17,8 @@
 
 Console CSV downloads keep the query column order and UTF-8 BOM. Headers and serialized cells use the same CSV quoting, including commas, embedded quotes and line breaks.
 
+`ExecutionPlanView` builds display data from a copy of the query plan. Replacing `summary.planInfo` or changing `summary.explainType` remounts the flow and its details panel together, even when node IDs repeat. [Standalone plan regression](../packages/studio-ui/src/workbenches.test.tsx)
+
 GUI Console sends a positive query deadline in milliseconds through `X-Request-Timeout`. Its `/gql` body contains only `gql`. Axios uses the host transport timeout. Web sends the query deadline in the Studio Server request body.
 
 ## Snapshots and runtime

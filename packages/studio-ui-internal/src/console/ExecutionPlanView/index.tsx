@@ -286,23 +286,35 @@ function FlowWithInitialView({
   );
 }
 
-function ExplainInfo(props: ExplainInfoProps) {
-  const { summary } = props;
+function ExplainInfo({ summary }: ExplainInfoProps) {
   const { t } = useTranslation(['explain']);
+  const plan = usePlanData(summary);
+  // React Flow initializes its state on mount. Different plans can reuse every node ID.
+  const flowId = React.useMemo(
+    () => `explain-flow-${Math.random().toString(36).slice(2, 11)}`,
+    [summary.planInfo, summary.explainType]
+  );
 
-  const flowId = React.useMemo(() => `explain-flow-${Math.random().toString(36).substr(2, 9)}`, []);
+  if (!summary.planInfo) {
+    return <EmptyContainer>{t('noPlanInfo', { ns: 'explain' })}</EmptyContainer>;
+  }
 
-  // 所有hooks必须在组件顶层调用，在任何条件判断之前
-  const { nodes: initialNodes, edges: initialEdges, allNodesData } = usePlanData(summary);
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, , onEdgesChange] = useEdgesState(initialEdges);
+  return <PlanFlow key={flowId} flowId={flowId} summary={summary} plan={plan} />;
+}
+
+interface PlanFlowProps extends ExplainInfoProps {
+  flowId: string;
+  plan: ReturnType<typeof usePlanData>;
+}
+
+function PlanFlow({ flowId, summary, plan }: PlanFlowProps) {
+  const [nodes, setNodes, onNodesChange] = useNodesState(plan.nodes);
+  const [edges, , onEdgesChange] = useEdgesState(plan.edges);
   const [selectedNodeData, setSelectedNodeData] = useState<GQLResultPlanInfo | null>(null);
   const [showMiniMap, setShowMiniMap] = useState(false);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!summary.planInfo) return;
-
     setNodes((currentNodes) =>
       currentNodes.map((node) => {
         if (node.type === 'group') return node;
@@ -317,11 +329,7 @@ function ExplainInfo(props: ExplainInfoProps) {
         };
       })
     );
-  }, [selectedNodeData, setNodes, summary.planInfo]);
-
-  if (!summary.planInfo) {
-    return <EmptyContainer>{t('noPlanInfo', { ns: 'explain' })}</EmptyContainer>;
-  }
+  }, [selectedNodeData, setNodes]);
 
   const onNodeClick: NodeMouseHandler = (_, node) => {
     if (node.type === 'group') return;
@@ -385,7 +393,7 @@ function ExplainInfo(props: ExplainInfoProps) {
           open={true}
           onClose={handleDrawerClose}
           nodeData={selectedNodeData}
-          allNodesData={allNodesData}
+          allNodesData={plan.allNodesData}
           summary={summary}
           onNodeFocus={handleNodeFocus}
         />

@@ -2,6 +2,7 @@ import { createRef, useEffect, useRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StudioProvider, UiProvider } from './provider';
+import { ExplainInfo, type ExplainInfoProps } from './console';
 import { SchemaList, GraphTypeList, GraphList, GraphInfo, SchemaTree, SchemaItemType } from './schema';
 import { SchemaEditorWorkbench, SketchList } from './schema-editor';
 import { SnapshotList } from './explorer';
@@ -169,6 +170,58 @@ describe('Host-independent workbenches', () => {
       rawData: expect.objectContaining({ type: SchemaItemType.GraphDescItem }),
     });
     expect(Object.keys(selected.mock.calls[0][0]).sort()).toEqual(['key', 'rawData']);
+  });
+
+  it('displays a standalone plan and clears stale selections when a new plan reuses node IDs', async () => {
+    const summary = {
+      buildTimeUs: 0,
+      optimizeTimeUs: 0,
+      totalServerTimeUs: 1000,
+      serializeTimeUs: 0,
+      explainType: 'explain',
+      rowsCount: 0,
+      planInfo: {
+        id: '1',
+        name: 'NodeScan',
+        details: 'Scan Person',
+        columns: [],
+        timeMs: 0,
+        rows: 0,
+        memoryKib: 0,
+        blockedMs: 0,
+        queuedMs: 0,
+        consumeMs: 0,
+        produceMs: 0,
+        finishMs: 0,
+        batches: 0,
+        concurrency: 1,
+        otherStatsJson: '',
+        children: [],
+      },
+    } satisfies ExplainInfoProps['summary'];
+    const host = (value: ExplainInfoProps['summary']) => (
+      <UiProvider locale="en_US">
+        <ExplainInfo summary={value} style={{ height: 480 }} />
+      </UiProvider>
+    );
+    const view = render(host(summary));
+    fireEvent.click(await screen.findByText('NodeScan'));
+    expect(screen.getByText('Scan Person')).toBeTruthy();
+    view.rerender(host({ ...summary }));
+    expect(screen.getByText('Scan Person')).toBeTruthy();
+
+    view.rerender(host({ ...summary, planInfo: { ...summary.planInfo, name: 'Project', details: 'Project name' } }));
+    expect(await screen.findByText('Project')).toBeTruthy();
+    expect(screen.queryByText('NodeScan')).toBeNull();
+    expect(screen.queryByText('Scan Person')).toBeNull();
+
+    view.rerender(host({ ...summary, planInfo: undefined }));
+    expect(screen.getByText('No plan information available')).toBeTruthy();
+    view.rerender(host(summary));
+    fireEvent.click(await screen.findByText('NodeScan'));
+    expect(screen.getByText('Scan Person')).toBeTruthy();
+    view.rerender(host({ ...summary, explainType: 'profile' }));
+    expect(screen.getByText('Top 5 by')).toBeTruthy();
   });
 
   it('keeps standalone editors controlled and exposes only focus', async () => {

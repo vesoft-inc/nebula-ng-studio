@@ -7,7 +7,7 @@ Exact Props and service signatures live in [services.ts](../packages/studio-ui/s
 | Entry                                                           | Composition unit                                                                                              |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Root                                                            | `UiProvider`: theme, locale, instance modals; `StudioProvider`: domain services and scope                     |
-| `/console`                                                      | `ConsoleWorkbench`                                                                                            |
+| `/console`                                                      | `ConsoleWorkbench`, `ExplainInfo`                                                                             |
 | `/schema`                                                       | `SchemaList`, `GraphTypeList`, `GraphList`, `GraphInfo`, `CreateGraphDialog`, `SchemaTree`, `SchemaTreePanel` |
 | `/schema-editor`                                                | `SchemaEditorWorkbench`, `SketchList`                                                                         |
 | `/explorer`                                                     | `SnapshotList`, `ExplorerGraph` for a specific `snapshotId`                                                   |
@@ -25,6 +25,26 @@ Exact Props and service signatures live in [services.ts](../packages/studio-ui/s
 - `UiProvider` disables CSS baseline by default and owns its modals. Import `/styles.css` once. Monaco themes apply to the entire page; editors must use a consistent mode.
 
 Evidence: [provider.test.tsx](../packages/studio-ui/src/provider.test.tsx), [scope.ts](../packages/studio-ui/src/internal/scope.ts).
+
+## Standalone execution plans
+
+Use `ExplainInfo` to display an EXPLAIN or PROFILE result in a host page. It takes a `GQLResultSummary` from `@nebula-contrib/studio-core/contracts` and needs only `UiProvider`. It makes no queries and can share a Provider with `ConsoleWorkbench`. Give the component or its parent a height.
+
+```tsx
+import { UiProvider } from '@nebula-contrib/studio-ui';
+import { ExplainInfo, type ExplainInfoProps } from '@nebula-contrib/studio-ui/console';
+import '@nebula-contrib/studio-ui/styles.css';
+
+export function QueryPlan({ summary }: ExplainInfoProps) {
+  return (
+    <UiProvider>
+      <ExplainInfo summary={summary} style={{ height: 480 }} />
+    </UiProvider>
+  );
+}
+```
+
+Pass `result.summary` directly. Missing `planInfo` shows a localized empty state. Supply a new `planInfo` object for a new plan. Keeping its reference and `explainType` stable preserves the viewport and selection across renders.
 
 ## SchemaTree and SchemaTreePanel
 

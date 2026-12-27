@@ -1,5 +1,10 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { ConsoleController, ConsoleWorkbench as InternalConsole } from '@nebula-contrib/studio-ui-internal/console';
+import type { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
+import {
+  ConsoleController,
+  ConsoleWorkbench as InternalConsole,
+  ExecutionPlanView,
+} from '@nebula-contrib/studio-ui-internal/console';
 import { ensureExplorerSnapshot } from '@nebula-contrib/studio-ui-internal/integrations/console-explorer';
 import { useModal } from '@nebula-contrib/studio-ui-internal/modal';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +20,26 @@ import { CONSOLE_DEFAULT_LOCAL_SETTINGS } from '@nebula-contrib/studio-ui-intern
 
 export type { ConsoleServices, ConsoleSettings, QueryExecutor, QueryOptions } from './services';
 export const DEFAULT_CONSOLE_SETTINGS: ConsoleSettings = CONSOLE_DEFAULT_LOCAL_SETTINGS;
+
+/** Props for a standalone EXPLAIN or PROFILE result. */
+export interface ExplainInfoProps {
+  /** Query result summary. Omit planInfo to show the empty state. */
+  summary: GQLResultSummary;
+  /** Class applied to the plan container. */
+  className?: string;
+  /** Container styles. Height defaults to 100% of the parent. */
+  style?: CSSProperties;
+}
+
+/** Displays a query plan under UiProvider without requiring Console services. */
+export function ExplainInfo({ summary, className, style }: ExplainInfoProps): ReactElement {
+  return (
+    <WorkbenchContainer className={className} style={style}>
+      <ExecutionPlanView summary={summary} />
+    </WorkbenchContainer>
+  );
+}
+
 export interface SnapshotReference {
   snapshotId: string;
 }

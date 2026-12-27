@@ -20,6 +20,8 @@
       "ConsoleWorkbench",
       "ConsoleWorkbenchProps",
       "DEFAULT_CONSOLE_SETTINGS",
+      "ExplainInfo",
+      "ExplainInfoProps",
       "QueryExecutor",
       "QueryOptions",
       "SnapshotReference"
