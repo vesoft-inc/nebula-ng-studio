@@ -55,16 +55,94 @@ test('filters and pages the table independently of read-only JSON, then replaces
   expect(await page.pageErrors()).toEqual([]);
 });
 
+test('sorts numbers without rounding adjacent INT64s and respects a changed projection', async ({ page }) => {
+  await page.goto('/?rows');
+  const table = page.locator('.embedded-table');
+  await page.getByRole('button', { name: 'Show numbers' }).click();
+  const sort = table.getByRole('columnheader').last().getByRole('button');
+  const ids = table.locator('tbody td:last-child');
+  const ascending = ['-10', '-2', '2', '10', '9223372036854775806', '9223372036854775807'];
+  await sort.click();
+  await expect(ids).toHaveText(ascending);
+  await sort.click();
+  await expect(ids).toHaveText([...ascending].reverse());
+
+  // The column count and the second column stay the same.
+  await page.getByRole('button', { name: 'Replace first column' }).press('Enter');
+  await expect(table.getByRole('columnheader')).toHaveText([/city/, /id/]);
+  await expect(table.getByRole('cell')).toHaveText(['"Oslo"', '42']);
+});
+
+test('keeps scroll on host renders and resets both views for a shorter multi-screen result', async ({ page }) => {
+  await page.goto('/?rows');
+  const table = page.locator('.embedded-table');
+  const raw = page.locator('.embedded-raw');
+  const editor = raw.getByRole('textbox');
+  const json = raw.locator('.view-lines');
+  const viewport = table.locator('.MuiTableContainer-root');
+  await editor.press('ControlOrMeta+a');
+  await editor.press('ArrowRight');
+  await expect(json).toContainText('Guest 33');
+  await viewport.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const scrolled = await viewport.evaluate((el) => el.scrollTop);
+  expect(scrolled).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Toggle second table' }).click();
+  await expect(page.locator('.second-table')).toBeVisible();
+  await expect(viewport).toHaveJSProperty('scrollTop', scrolled);
+  await expect(json).toContainText('Guest 33');
+
+  await page.getByRole('button', { name: 'Shorter result' }).click();
+  await expect(table.getByRole('cell', { name: /Member 0/ })).toBeInViewport();
+  await expect(viewport).toHaveJSProperty('scrollTop', 0);
+  await expect(json).toContainText('Member 0');
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('connects each page-size label to its own table on small screens', async ({ page }) => {
+  await page.setViewportSize({ width: 680, height: 900 });
+  await page.goto('/?rows');
+  await page.getByRole('button', { name: 'Toggle second table' }).click();
+  const first = page.locator('.embedded-table');
+  const second = page.locator('.second-table');
+  const size = second.getByRole('combobox', { name: /Rows per page/ });
+  await second.getByText(/Rows per page/).click();
+  await expect(size).toBeFocused();
+  await size.selectOption('5');
+  await expect(second.locator('tbody tr')).toHaveCount(5);
+  await expect(first.locator('tbody tr')).toHaveCount(10);
+  await expect(first.getByRole('combobox', { name: /Rows per page/ })).toHaveValue('10');
+});
+
+async function nodePoint(canvas: Locator, color: string) {
+  const point = await paintedColor(canvas, color);
+  // Require enough solid pixels for a node about 20 px across.
+  expect(point?.count ?? 0).toBeGreaterThan(300);
+  return point!;
+}
+
 async function selectPerson(view: Locator, name: string) {
   const canvas = view.locator('.force-graph-container > canvas');
   // The graph is still moving while the initial layout and hit-testing canvas settle.
   await expect(async () => {
-    const point = await paintedColor(canvas, '#8accff');
-    expect(point?.count ?? 0).toBeGreaterThan(6);
-    await view.page().mouse.click(point!.x, point!.y);
+    const point = await nodePoint(canvas, '#8accff');
+    await view.page().mouse.click(point.x, point.y);
     await expect(view.locator('pre')).toContainText(name, { timeout: 750 });
   }).toPass({ timeout: 10000 });
 }
+
+test('fits a graph mounted in a hidden panel when it first becomes visible', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/?graphs');
+  const view = page.locator('.primary');
+  await expect(view.locator('canvas')).toBeVisible();
+  const hidden = await page.addStyleTag({ content: '.graphs { display: none }' });
+  await page.getByRole('button', { name: 'Replace graph' }).click();
+  // Let the initial layout and zoom finish while the host still has zero size.
+  await page.clock.runFor(2500);
+  await hidden.evaluate((style) => style.parentNode!.removeChild(style));
+  await selectPerson(view, 'Bob');
+  expect(await page.pageErrors()).toEqual([]);
+});
 
 test('draws and selects graph entities without a service and refits a narrow host', async ({ page }) => {
   await page.goto('/?graphs');
@@ -87,6 +165,19 @@ test('draws and selects graph entities without a service and refits a narrow hos
   await expect(toggle).toBeInViewport({ ratio: 1 });
   await toggle.click();
   await expect(view.getByTitle('WorksAt')).not.toBeInViewport();
+  await selectPerson(view, 'Alice');
+  const preview = view.locator('pre');
+  const scroll = preview.locator('..');
+  await scroll.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  await expect.poll(() => scroll.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(async () => {
+    const [person, company] = await Promise.all([nodePoint(canvas, '#8accff'), nodePoint(canvas, '#78b8a3')]);
+    await page.mouse.click((person.x + company.x) / 2, (person.y + company.y) / 2);
+    await expect(preview).toContainText('WorksAt', { timeout: 750 });
+  }).toPass({ timeout: 5000 });
+  await expect(scroll).toHaveJSProperty('scrollLeft', 0);
+  await expect(preview).toHaveText(/^\{"type":"WorksAt"/);
+  await expect(preview.getByText('"WorksAt"', { exact: true })).toBeInViewport({ ratio: 1 });
   await selectPerson(view, 'Alice');
   await page.getByRole('button', { name: 'Replace graph' }).click();
   await expect(view.locator('pre')).toHaveCount(0);

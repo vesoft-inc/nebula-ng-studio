@@ -51,6 +51,7 @@ export class GraphStore {
   links = observable.set([] as LinkObject[], { deep: false });
   nodesSelected = observable.set<NodeObject>([], { deep: false });
   linksSelected = observable.set<LinkObject>([], { deep: false });
+  private replaceSelectionAcrossTypes = false;
   nodeHovering?: NodeObject = undefined;
   linkHovering?: LinkObject = undefined;
   actionHistory = observable.array<GraphHistoryFrame>([ORIGIN_HISTORY_STATE], {
@@ -175,7 +176,7 @@ export class GraphStore {
         map.set(key, { items: [], count: 0 });
       }
       const obj = map.get(key)!;
-      map.set(key, { items: obj.items.concat([cur]), count: obj.count + 1 });
+      obj.count = obj.items.push(cur);
       return map;
     }, new Map<string, { items: NodeObject[]; count: number }>());
   }
@@ -187,7 +188,7 @@ export class GraphStore {
         map.set(key, { items: [], count: 0 });
       }
       const obj = map.get(key)!;
-      map.set(key, { items: obj.items.concat([cur]), count: obj.count + 1 });
+      obj.count = obj.items.push(cur);
       return map;
     }, new Map<string, { items: LinkObject[]; count: number }>());
   }
@@ -442,6 +443,7 @@ export class GraphStore {
   };
 
   replaceNodeSelected = (nodes: NodeObject[]) => {
+    if (this.replaceSelectionAcrossTypes) this.linksSelected.clear();
     this.nodesSelected.replace(nodes);
   };
 
@@ -458,6 +460,7 @@ export class GraphStore {
     links.forEach((link) => this.linksSelected.add(link));
   };
   replaceLinksSelected = (links: LinkObject[]) => {
+    if (this.replaceSelectionAcrossTypes) this.nodesSelected.clear();
     this.linksSelected.replace(links);
   };
   clearLinksSelected = (links?: LinkObject[]) => {
@@ -666,9 +669,11 @@ export class GraphStore {
     graphSettings,
   }: {
     container: HTMLElement;
-    graphSettings: Parameters<TwoGraphStore['init']>[0];
+    graphSettings: Parameters<TwoGraphStore['init']>[0] & { replaceSelectionAcrossTypes?: boolean };
   }) => {
     this.initFilterReaction();
+    // Result previews show one entity at a time. Explorer keeps independent node and edge selections.
+    this.replaceSelectionAcrossTypes = graphSettings.replaceSelectionAcrossTypes ?? false;
     this.setGraphContainer(container as HTMLDivElement);
     this.resize();
     this.twoGraph = new TwoGraphStore(this, container, graphSettings);

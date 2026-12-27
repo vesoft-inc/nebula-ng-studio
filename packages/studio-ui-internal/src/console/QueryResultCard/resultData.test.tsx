@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { GQLResult } from '@nebula-contrib/studio-core/contracts';
 import { JSONBig } from '@nebula-contrib/studio-core/graph';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiProvider } from '../../provider';
 import RawResult from './RawResult';
@@ -73,5 +73,66 @@ describe('query result views', () => {
     expect(screen.getByText('"item-11"')).toBeTruthy();
     view.rerender(host(result([{ name: 'replacement' }])));
     expect(await screen.findByText('"replacement"')).toBeTruthy();
+  });
+
+  it('uses the new query order when only the first column changes and discards the previous sort', () => {
+    const host = (data: GQLResult) => (
+      <UiProvider locale="en_US">
+        <TableResult data={data} />
+      </UiProvider>
+    );
+    const view = render(
+      host(
+        result([
+          { a: 1, b: 2 },
+          { a: 2, b: 1 },
+        ])
+      )
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by b ascending' }));
+    view.rerender(
+      host(
+        result([
+          { c: 50, b: 40 },
+          { c: 10, b: 2 },
+        ])
+      )
+    );
+    expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['50', '40', '10', '2']);
+  });
+
+  it('sorts numeric values exactly while filtering their displayed representation', () => {
+    const values = JSONBig.parse('[2,10,-2,-10,1.2,1.15,9223372036854775807,9223372036854775806]') as unknown[];
+    const data = result(values.map((n) => ({ n })));
+    const host = (searchValue?: string) => (
+      <UiProvider locale="en_US">
+        <TableResult data={data} searchValue={searchValue} />
+      </UiProvider>
+    );
+    const view = render(host());
+    const expected = ['-10', '-2', '1.15', '1.2', '2', '10', '9223372036854775806', '9223372036854775807'];
+    const cells = () => screen.getAllByRole('cell').map((cell) => cell.textContent);
+    const sort = screen.getByRole('button', { name: 'Sort by n ascending' });
+    fireEvent.click(sort);
+    expect(cells()).toEqual(expected);
+    fireEvent.click(sort);
+    expect(cells()).toEqual([...expected].reverse());
+    view.rerender(host('5806'));
+    expect(cells()).toEqual(['9223372036854775806']);
+  });
+
+  it('associates each page size label with its own selector when two results are visible', () => {
+    const data = result(Array.from({ length: 12 }, (_, index) => ({ n: index })));
+    render(
+      <UiProvider locale="en_US">
+        <TableResult data={data} />
+        <TableResult data={data} />
+      </UiProvider>
+    );
+    const selectors = screen.getAllByRole('combobox', { name: 'Rows per page' });
+    expect(selectors).toHaveLength(2);
+    expect(selectors[0].id).not.toBe(selectors[1].id);
+    fireEvent.change(selectors[1], { target: { value: '5' } });
+    expect(screen.getAllByRole('table').map((table) => within(table).getAllByRole('cell').length)).toEqual([10, 5]);
   });
 });

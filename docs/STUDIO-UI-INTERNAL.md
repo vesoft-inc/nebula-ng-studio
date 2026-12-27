@@ -17,9 +17,13 @@
 
 Console CSV downloads keep the query column order and UTF-8 BOM. Headers and serialized cells use the same CSV quoting, including commas, embedded quotes and line breaks.
 
-Table and JSON views accept either a Console result or a host's `GQLResult`. Keep column lookup literal and share the conversion of Graphd values. Serialize large integers with `JSONBig`. [Result projection tests](../packages/studio-ui-internal/src/console/QueryResultCard/resultData.test.tsx)
+Table and JSON views accept either a Console result or a host's `GQLResult`. Keep column lookup literal and share the conversion of Graphd values. Serialize large integers with `JSONBig` and compare numeric cells without converting them to JavaScript numbers. Scope column order, pagination and editor scroll state to the current result. Keep each page size label associated with its own selector. [Result projection tests](../packages/studio-ui-internal/src/console/QueryResultCard/resultData.test.tsx)
+
+Keep the read-only Monaco editor mounted across embedded result replacements and reset its cursor and viewport when the result changes. Disable sticky lines only in the replaceable embedded viewer. Console cards have a separate editor for each result and keep sticky lines for nested JSON. [Console browser tests](../e2e/web/console.spec.ts)
 
 `StandaloneGraphResultView` owns a local workspace for each instance and uses only the supplied rows. The Console variant keeps its host workspace cache and metadata loading. Both use the same canvas and release the resize observer, selection tools and keyboard handlers on unmount. Replace the standalone workspace when the row array or effective node limit changes, including when IDs repeat. [Workspace lifetime tests](../packages/studio-ui-internal/src/console/QueryResultCard/GraphResult/index.test.tsx)
+
+Defer a requested graph fit until the canvas has room for its padding. Later resizes preserve manual zoom. In result views, a plain node or edge selection replaces the previous selection across both entity types. Keep modifier-assisted selection additive and retain independent node and edge selections in Explorer. [Canvas interaction tests](../packages/studio-ui-internal/src/graph/stores/two-graph.test.tsx)
 
 `ExecutionPlanView` builds display data from a copy of the query plan. Replacing `summary.planInfo` or changing `summary.explainType` remounts the flow and its details panel together, even when node IDs repeat. [Standalone plan regression](../packages/studio-ui/src/workbenches.test.tsx)
 

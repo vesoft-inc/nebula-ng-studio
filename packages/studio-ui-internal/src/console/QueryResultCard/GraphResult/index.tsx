@@ -131,7 +131,9 @@ const ResultCanvas = observer(function ResultCanvas({ explorerItem, data }: Resu
     if (!itemForJsonPreview) {
       return '';
     }
-    return JSONBig.stringify(transformNebulaResult(itemForJsonPreview?.data));
+    // Keep the selected type visible before long endpoint IDs in a narrow preview.
+    const { type, ...fields } = itemForJsonPreview.data.value;
+    return JSONBig.stringify(transformNebulaResult({ type, ...fields }));
   }, [itemForJsonPreview]);
 
   return (
@@ -140,6 +142,7 @@ const ResultCanvas = observer(function ResultCanvas({ explorerItem, data }: Resu
         explorerItem={explorerItem}
         onInitGraph={async (hooks) => {
           const graph = hooks.initGraph({
+            replaceSelectionAcrossTypes: true,
             disabledDoubleClickLink: true,
             disableDoubleClickNode: true,
             disableLinkHover: true,
@@ -199,7 +202,7 @@ const ResultCanvas = observer(function ResultCanvas({ explorerItem, data }: Resu
             zIndex: (theme) => theme.zIndex.drawer - 1,
           }}
         >
-          <JsonPreview data={selectedEntityJsonPreviewData} />
+          <JsonPreview key={itemForJsonPreview?.id} data={selectedEntityJsonPreviewData} />
         </Box>
       )}
       {explorerItem.graph.loading && (

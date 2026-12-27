@@ -26,17 +26,30 @@ const rows = result(
     id: index === 0 ? JSONBig.parse('9223372036854775807') : index,
   }))
 );
+const shorterRows = result(Array.from({ length: 15 }, (_, id) => ({ 'p.name': `Member ${id}`, id })));
+const numbers = result(
+  [JSONBig.parse('9223372036854775807'), 10, 2, -2, -10, JSONBig.parse('9223372036854775806')].map((id) => ({
+    'p.name': 'Number',
+    id,
+  }))
+);
 
 export function Rows() {
-  const [data, setData] = useState(rows);
+  const [data, setData] = useState<GQLResult>(rows);
   const [search, setSearch] = useState('');
+  const [second, setSecond] = useState(false);
   return (
     <>
       <input aria-label="Search table" value={search} onChange={(event) => setSearch(event.target.value)} />
       <button onClick={() => setData(result([{ 'p.name': 'Bob', id: 42 }]))}>Replace rows</button>
       <button onClick={() => setData(result([]))}>Clear rows</button>
+      <button onClick={() => setData(shorterRows)}>Shorter result</button>
+      <button onClick={() => setData(numbers)}>Show numbers</button>
+      <button onClick={() => setData(result([{ city: 'Oslo', id: 42 }]))}>Replace first column</button>
+      <button onClick={() => setSecond(!second)}>Toggle second table</button>
       <TableResultView className="embedded-table" data={data} searchValue={search} />
       <RawResultView className="embedded-raw" data={data} style={{ height: 260 }} />
+      {second && <TableResultView className="second-table" data={rows} style={{ height: 320 }} />}
     </>
   );
 }

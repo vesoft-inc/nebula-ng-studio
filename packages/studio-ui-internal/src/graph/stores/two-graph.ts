@@ -40,6 +40,7 @@ export class TwoGraphStore {
   autorunDisposer?: IReactionDisposer;
   reactionDisposer?: IReactionDisposer;
   zoomFrame?: number;
+  private fitPending = false;
   constructor(
     graph: GraphStore,
     container: HTMLElement,
@@ -184,8 +185,7 @@ export class TwoGraphStore {
           hasSelected ? graph.clearLinksSelected([link]) : graph.selectLinks([link]);
           return;
         }
-        graph.clearLinksSelected();
-        graph.selectLinks([link]);
+        graph.replaceLinksSelected([link]);
       })
       .nodeCanvasObjectMode(() => 'replace')
       .nodeCanvasObject((node, ctx) => {
@@ -779,6 +779,7 @@ export class TwoGraphStore {
     const { width, height } = this.graph.rect;
     this.instance.width(width);
     this.instance.height(height);
+    if (this.fitPending) this.autoFit();
   }
 
   hide() {
@@ -809,6 +810,12 @@ export class TwoGraphStore {
   };
 
   autoFit = () => {
+    // Results can be mounted or replaced in a hidden tab. Defer this fit until the
+    // viewport has room for the graph, then preserve the user's zoom on resize.
+    const { width, height } = this.graph.rect;
+    const padding = 40;
+    this.fitPending = width <= padding * 2 || height <= padding * 2;
+    if (this.fitPending) return;
     const boundingBox = [
       [Infinity, Infinity],
       [-Infinity, -Infinity],
@@ -831,11 +838,10 @@ export class TwoGraphStore {
       y: (boundingBox[0][1] + boundingBox[1][1]) / 2,
     };
 
-    const { width, height } = this.graph.rect;
     const zoomK = Math.min(
       1.2,
-      (width - 80) / (boundingBox[1][0] - boundingBox[0][0]),
-      (height - 80) / (boundingBox[1][1] - boundingBox[0][1])
+      (width - 2 * padding) / (boundingBox[1][0] - boundingBox[0][0]),
+      (height - 2 * padding) / (boundingBox[1][1] - boundingBox[0][1])
     );
     // 这里给所有的节点数据加上偏移量，避免做转换矩阵居中导致的节点实际坐标未居中
     this.graph.nodes.forEach((node) => {

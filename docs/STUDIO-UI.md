@@ -7,7 +7,7 @@ Exact Props and service signatures live in [services.ts](../packages/studio-ui/s
 | Entry                                                           | Composition unit                                                                                              |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Root                                                            | `UiProvider`: theme, locale, instance modals; `StudioProvider`: domain services and scope                     |
-| `/console`                                                      | `ConsoleWorkbench`, `TableResultView`, `RawResultView`, `GraphResultView`, `ExplainInfo`                         |
+| `/console`                                                      | `ConsoleWorkbench`, `TableResultView`, `RawResultView`, `GraphResultView`, `ExplainInfo`                      |
 | `/schema`                                                       | `SchemaList`, `GraphTypeList`, `GraphList`, `GraphInfo`, `CreateGraphDialog`, `SchemaTree`, `SchemaTreePanel` |
 | `/schema-editor`                                                | `SchemaEditorWorkbench`, `SketchList`                                                                         |
 | `/explorer`                                                     | `SnapshotList`, `ExplorerGraph` for a specific `snapshotId`                                                   |
@@ -49,9 +49,9 @@ export function Results<T extends object>({ data, search }: { data: GQLResult<T>
 
 Give each view a height through `className`, `style` or its parent. Keep the result stable during unrelated renders and supply a new result with a new `tables` array for each query. For HTTP responses containing 64-bit integers, decode the response text with `parseResponseBody` from `@nebula-contrib/studio-core/request` before passing the successful response's `data` to the views. Precision lost during native JSON parsing cannot be recovered.
 
-- `TableResultView` uses the column names in `headers` literally, in order. It supports sorting and pagination. The optional `searchValue` filters the displayed cells by case-insensitive substring and leaves other views unchanged.
-- `RawResultView` shows a read-only, formatted JSON array of the projected rows. Both views unwrap Graphd values like the Console. An empty result shows `[]` in the JSON viewer.
-- `GraphResultView` displays returned nodes, edges with both endpoints present, and paths. Return both endpoints alongside each edge, for example `MATCH (a)-[e]->(b) RETURN a, e, b`. No graph metadata, snapshot or query service is needed. Selecting an entity shows its JSON. Results without nodes show the localized empty state.
+- `TableResultView` reads `headers` literally and in order. Numeric cells sort by value, including 64-bit integers. The optional `searchValue` filters the displayed cells by case-insensitive substring and leaves other views unchanged. Each table owns its pagination. A new result resets the columns, sorting, pagination and scroll position.
+- `RawResultView` shows a read-only, formatted JSON array of the projected rows in query order. A new result starts at the top. Both views unwrap Graphd values like the Console. An empty result shows `[]` in the JSON viewer.
+- `GraphResultView` displays returned nodes, edges with both endpoints present, and paths. Return both endpoints alongside each edge, for example `MATCH (a)-[e]->(b) RETURN a, e, b`. No graph metadata, snapshot or query service is needed. A graph mounted in a hidden tab fits its contents when the tab becomes visible. Clicking a node or edge switches the JSON preview to that entity. Results without nodes show the localized empty state.
 - `maxNodes` limits unique nodes in encounter order and drops edges to omitted nodes. The default is 1000. Zero shows the empty state. Changing the effective limit or replacing `tables` resets layout and selection for that instance.
 
 [Browser tests for standalone results](../e2e/studio-ui/query-results.spec.ts)

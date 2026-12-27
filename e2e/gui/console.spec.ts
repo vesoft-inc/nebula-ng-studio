@@ -7,6 +7,23 @@ async function openConsole(page: Page) {
   await expect(page.getByRole('dialog')).toBeHidden();
 }
 
+test('sorts numeric cells by value without reordering the raw query result', async ({ page, api }) => {
+  const query = 'FOR n IN [2,10,-1,1.5] RETURN n';
+  api.query = async (gql) => (gql.endsWith(query) ? guiRows([2, 10, -1, 1.5].map((n) => ({ n }))) : undefined);
+  await openConsole(page);
+  await runQuery(page, query);
+  const cells = page.getByRole('cell');
+  await expect(cells).toHaveText(['2', '10', '-1', '1.5']);
+  const sort = page.getByRole('columnheader').getByRole('button');
+  await sort.click();
+  await expect(cells).toHaveText(['-1', '1.5', '2', '10']);
+  await sort.click();
+  await expect(cells).toHaveText(['10', '2', '1.5', '-1']);
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  await expect(page.locator('[data-mode-id="json"] .view-lines')).toContainText(/"n":\s*2.*"n":\s*10/s);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
 test('signs in through the dialog, recovers from 401 and uses the new identity', async ({ page, api }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/ui\/console$/);
