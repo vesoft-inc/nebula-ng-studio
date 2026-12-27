@@ -1,5 +1,6 @@
 const explain = {
   operatorDetails: 'Operator Details',
+  planDetails: 'Plan details',
   topBy: 'Top 5 by',
   time: 'Time',
   memory: 'Memory',

@@ -1,5 +1,6 @@
 const explain = {
   operatorDetails: '算子详情',
+  planDetails: '执行计划详情',
   topBy: 'Top 5 by',
   time: 'Time',
   memory: 'Memory',

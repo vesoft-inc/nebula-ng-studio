@@ -12,6 +12,7 @@ import {
   NodeMouseHandler,
   MiniMap,
   useReactFlow,
+  useStore,
   useViewport,
   Node,
 } from '@xyflow/react';
@@ -25,6 +26,7 @@ import { usePlanData } from './usePlanData';
 import { ExplainInfoContainer, NodeLevelType } from './styles';
 import PlanEdge from './PlanEdge';
 import PlanNodeDrawer from './PlanNodeDrawer/index';
+import { DRAWER_WIDTH } from './PlanNodeDrawer/styles';
 
 interface ExplainInfoProps {
   summary: GQLResultSummary;
@@ -115,9 +117,11 @@ function FlowWithInitialView({
   const theme = useTheme();
   const { fitView, zoomIn, zoomOut } = useReactFlow();
   const { zoom } = useViewport();
+  const width = useStore((state) => state.width);
+  const height = useStore((state) => state.height);
 
   useEffect(() => {
-    if (nodes.length === 0) return;
+    if (!width || !height || nodes.length === 0) return;
     const timer = setTimeout(() => {
       fitView({
         padding: 0.2,
@@ -128,7 +132,7 @@ function FlowWithInitialView({
     }, 100);
 
     return () => clearTimeout(timer);
-  }, [nodes.length, fitView]);
+  }, [nodes.length, fitView, width, height]);
 
   // 处理节点定位
   useEffect(() => {
@@ -299,7 +303,11 @@ function ExplainInfo({ summary }: ExplainInfoProps) {
     return <EmptyContainer>{t('noPlanInfo', { ns: 'explain' })}</EmptyContainer>;
   }
 
-  return <PlanFlow key={flowId} flowId={flowId} summary={summary} plan={plan} />;
+  return (
+    <ReactFlowProvider key={flowId}>
+      <PlanFlow flowId={flowId} summary={summary} plan={plan} />
+    </ReactFlowProvider>
+  );
 }
 
 interface PlanFlowProps extends ExplainInfoProps {
@@ -308,6 +316,8 @@ interface PlanFlowProps extends ExplainInfoProps {
 }
 
 function PlanFlow({ flowId, summary, plan }: PlanFlowProps) {
+  // Keep at least half the canvas available when the drawer opens by default.
+  const showOverview = useStore((state) => state.width >= DRAWER_WIDTH * 2);
   const [nodes, setNodes, onNodesChange] = useNodesState(plan.nodes);
   const [edges, , onEdgesChange] = useEdgesState(plan.edges);
   const [selectedNodeData, setSelectedNodeData] = useState<GQLResultPlanInfo | null>(null);
@@ -353,52 +363,50 @@ function PlanFlow({ flowId, summary, plan }: PlanFlowProps) {
   };
 
   return (
-    <ReactFlowProvider>
-      <ExplainInfoContainer
-        sx={{ position: 'relative', border: (theme) => `1px solid ${theme.palette.vesoft.v2.divider2}` }}
+    <ExplainInfoContainer
+      sx={{ position: 'relative', border: (theme) => `1px solid ${theme.palette.vesoft.v2.divider2}` }}
+    >
+      <ReactFlow
+        id={flowId}
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onNodeClick={onNodeClick}
+        onPaneClick={onPaneClick}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        fitView={false}
+        defaultViewport={{ x: 0, y: 0, zoom: 0.3 }}
+        nodesDraggable={true}
+        nodesConnectable={false}
+        elementsSelectable={true}
+        snapToGrid={true}
+        snapGrid={[15, 15]}
+        deleteKeyCode={null}
+        multiSelectionKeyCode={null}
+        minZoom={0.1}
+        maxZoom={2.0}
       >
-        <ReactFlow
-          id={flowId}
+        <FlowWithInitialView
           nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onNodeClick={onNodeClick}
-          onPaneClick={onPaneClick}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          fitView={false}
-          defaultViewport={{ x: 0, y: 0, zoom: 0.3 }}
-          nodesDraggable={true}
-          nodesConnectable={false}
-          elementsSelectable={true}
-          snapToGrid={true}
-          snapGrid={[15, 15]}
-          deleteKeyCode={null}
-          multiSelectionKeyCode={null}
-          minZoom={0.1}
-          maxZoom={2.0}
-        >
-          <FlowWithInitialView
-            nodes={nodes}
-            showMiniMap={showMiniMap}
-            setShowMiniMap={setShowMiniMap}
-            focusNodeId={focusNodeId}
-            setFocusNodeId={setFocusNodeId}
-          />
-        </ReactFlow>
-
-        <PlanNodeDrawer
-          key="plan-node-drawer"
-          open={true}
-          onClose={handleDrawerClose}
-          nodeData={selectedNodeData}
-          allNodesData={plan.allNodesData}
-          summary={summary}
-          onNodeFocus={handleNodeFocus}
+          showMiniMap={showMiniMap}
+          setShowMiniMap={setShowMiniMap}
+          focusNodeId={focusNodeId}
+          setFocusNodeId={setFocusNodeId}
         />
-      </ExplainInfoContainer>
-    </ReactFlowProvider>
+      </ReactFlow>
+
+      <PlanNodeDrawer
+        key="plan-node-drawer"
+        open={showOverview}
+        onClose={handleDrawerClose}
+        nodeData={selectedNodeData}
+        allNodesData={plan.allNodesData}
+        summary={summary}
+        onNodeFocus={handleNodeFocus}
+      />
+    </ExplainInfoContainer>
   );
 }
 

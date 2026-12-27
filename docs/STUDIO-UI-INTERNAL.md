@@ -19,6 +19,8 @@ Console CSV downloads keep the query column order and UTF-8 BOM. Headers and ser
 
 `ExecutionPlanView` builds display data from a copy of the query plan. Replacing `summary.planInfo` or changing `summary.explainType` remounts the flow and its details panel together, even when node IDs repeat. [Standalone plan regression](../packages/studio-ui/src/workbenches.test.tsx)
 
+Use React Flow's measured canvas dimensions to fit the plan and set the drawer default. Crossing twice the drawer width switches between collapsed and expanded. Within the same range, preserve the user's toggle on resize. Reserve space for the toggle even when the drawer fills a narrow panel. Scope border-box sizing to the plan so embedding works with the public Provider's default CSS baseline setting.
+
 GUI Console sends a positive query deadline in milliseconds through `X-Request-Timeout`. Its `/gql` body contains only `gql`. Axios uses the host transport timeout. Web sends the query deadline in the Studio Server request body.
 
 ## Snapshots and runtime

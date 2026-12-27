@@ -22,6 +22,7 @@
     "test:e2e:install": "playwright install chromium",
     "test:e2e": "playwright test",
     "test:e2e:server": "playwright test --config e2e/server.config.ts",
+    "test:e2e:studio-ui": "pnpm build:studio-ui && playwright test --config e2e/studio-ui.config.ts",
     "test:e2e:types": "tsc -p e2e/tsconfig.json",
     "test:e2e:live": "playwright test --config e2e/live.config.ts",
     "test:integration:graphd": "go -C apps/server test -count=1 -tags=integration ./integration -v",

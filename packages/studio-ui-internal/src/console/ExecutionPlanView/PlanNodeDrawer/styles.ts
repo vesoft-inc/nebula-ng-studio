@@ -1,13 +1,18 @@
 import { Box, Typography, LinearProgress, ButtonGroup, ListItem } from '@mui/material';
 import { styled } from '@mui/material/styles';
 
-// 耳朵控制器样式
-export const DrawerToggle = styled(Box)(({ theme }) => ({
+export const DRAWER_WIDTH = 350;
+const TOGGLE_WIDTH = 24;
+
+export const DrawerToggle = styled('button')(({ theme }) => ({
   position: 'absolute',
-  left: -13,
+  // Clear the drawer's 1px left border even when the drawer is fully offscreen.
+  left: -TOGGLE_WIDTH - 1,
   top: '50%',
   transform: 'translateY(-50%)',
-  width: 12,
+  width: TOGGLE_WIDTH,
+  padding: 0,
+  color: theme.palette.vesoft.v2.text2,
   height: 40,
   backgroundColor: theme.palette.vesoft.v2.bg1,
   border: `1px solid ${theme.palette.vesoft.v2.divider1}`,
@@ -31,15 +36,17 @@ export const DrawerContainer = styled(Box, {
 })<{ collapsed: boolean }>(({ theme, collapsed }) => ({
   position: 'absolute',
   top: 0,
-  right: collapsed ? -350 : 0,
-  width: 350,
+  right: 0,
+  width: DRAWER_WIDTH,
+  maxWidth: `calc(100% - ${TOGGLE_WIDTH}px)`,
+  transform: collapsed ? 'translateX(100%)' : 'none',
   height: '100%',
   backgroundColor: theme.palette.vesoft.v2.bg1,
   borderLeft: `1px solid ${theme.palette.vesoft.v2.divider1}`,
   // boxShadow: theme.shadows[8],
   zIndex: 10,
   overflow: 'visible',
-  transition: 'right 0.3s ease-in-out',
+  transition: 'transform 0.3s ease-in-out',
 }));
 
 // 内容容器，处理滚动
@@ -51,6 +58,7 @@ export const DrawerContent = styled(Box)(({ theme }) => ({
 
 export const DrawerHeader = styled(Box)(({ theme }) => ({
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
   gap: theme.spacing(2),
 }));

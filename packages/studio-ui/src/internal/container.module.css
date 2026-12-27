@@ -1,0 +1,6 @@
+/* Let a host class override the defaults regardless of stylesheet order. */
+:where(.container) {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}

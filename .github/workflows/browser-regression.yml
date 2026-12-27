@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   e2e:
-    name: Web and GUI E2E (advisory)
+    name: Studio UI, Web and GUI E2E (advisory)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     continue-on-error: true
@@ -49,6 +49,9 @@ jobs:
       - name: Install E2E browser
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Run standalone Studio UI browser regression tests
+        run: pnpm test:e2e:studio-ui
+
       - name: Run Web and GUI browser regression tests
         run: |
           pnpm test:e2e:types
@@ -58,8 +61,8 @@ jobs:
       - name: Report advisory failure
         if: failure()
         run: |
-          echo "::warning::Web and GUI E2E failed. See the failed step and any available browser-regression artifacts."
-          echo "Web and GUI E2E failed. See the failed step and any available browser-regression artifacts." >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Browser regression failed. See the failed step and any available browser-regression artifacts."
+          echo "Browser regression failed. See the failed step and any available browser-regression artifacts." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Retain browser evidence on failure
         if: failure()

@@ -28,7 +28,7 @@ Evidence: [provider.test.tsx](../packages/studio-ui/src/provider.test.tsx), [sco
 
 ## Standalone execution plans
 
-Use `ExplainInfo` to display an EXPLAIN or PROFILE result in a host page. It takes a `GQLResultSummary` from `@nebula-contrib/studio-core/contracts` and needs only `UiProvider`. It makes no queries and can share a Provider with `ConsoleWorkbench`. Give the component or its parent a height.
+Use `ExplainInfo` to display an EXPLAIN or PROFILE result in a host page. It takes a `GQLResultSummary` from `@nebula-contrib/studio-core/contracts` and needs only `UiProvider`. It makes no queries and can share a Provider with `ConsoleWorkbench`.
 
 ```tsx
 import { UiProvider } from '@nebula-contrib/studio-ui';
@@ -45,6 +45,8 @@ export function QueryPlan({ summary }: ExplainInfoProps) {
 ```
 
 Pass `result.summary` directly. Missing `planInfo` shows a localized empty state. Supply a new `planInfo` object for a new plan. Keeping its reference and `explainType` stable preserves the viewport and selection across renders.
+
+Set the height with `className` or `style`, or give the parent a height and let the plan fill it. The plan fits itself to the available space on resize. Below 700px of canvas width, the details panel starts collapsed. Click an operator to inspect it or use the **Plan details** button to toggle the panel. [Standalone browser tests](../e2e/studio-ui/explain-info.spec.ts)
 
 ## SchemaTree and SchemaTreePanel
 
