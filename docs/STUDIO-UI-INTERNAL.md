@@ -17,6 +17,10 @@
 
 Console CSV downloads keep the query column order and UTF-8 BOM. Headers and serialized cells use the same CSV quoting, including commas, embedded quotes and line breaks.
 
+Table and JSON views accept either a Console result or a host's `GQLResult`. Keep column lookup literal and share the conversion of Graphd values. Serialize large integers with `JSONBig`. [Result projection tests](../packages/studio-ui-internal/src/console/QueryResultCard/resultData.test.tsx)
+
+`StandaloneGraphResultView` owns a local workspace for each instance and uses only the supplied rows. The Console variant keeps its host workspace cache and metadata loading. Both use the same canvas and release the resize observer, selection tools and keyboard handlers on unmount. Replace the standalone workspace when the row array or effective node limit changes, including when IDs repeat. [Workspace lifetime tests](../packages/studio-ui-internal/src/console/QueryResultCard/GraphResult/index.test.tsx)
+
 `ExecutionPlanView` builds display data from a copy of the query plan. Replacing `summary.planInfo` or changing `summary.explainType` remounts the flow and its details panel together, even when node IDs repeat. [Standalone plan regression](../packages/studio-ui/src/workbenches.test.tsx)
 
 Use React Flow's measured canvas dimensions to fit the plan and set the drawer default. Crossing twice the drawer width switches between collapsed and expanded. Within the same range, preserve the user's toggle on resize. Reserve space for the toggle even when the drawer fills a narrow panel. Scope border-box sizing to the plan so embedding works with the public Provider's default CSS baseline setting.

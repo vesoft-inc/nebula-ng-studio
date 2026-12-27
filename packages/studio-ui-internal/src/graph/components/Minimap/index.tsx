@@ -337,14 +337,19 @@ function Minimap({
   const { minimap } = explorerItem;
   const { t } = useTranslation('explorer');
   const [isOpen, setOpen] = useState(false);
+  // Leave room for the buttons and their offsets when the host is a narrow panel.
+  const { rect } = explorerItem.graph;
+  const scale = Math.max(0, Math.min(1, (rect.width - 68) / 320, (rect.height - 44) / 240));
+  const width = Math.floor(320 * scale);
+  const height = Math.floor(240 * scale);
 
   useEffect(() => {
     if (!minimapDomRef.current || !isOpen) {
       return;
     }
-    minimap.initGraph({ dom: minimapDomRef.current, width: 320, height: 240 });
+    minimap.initGraph({ dom: minimapDomRef.current, width, height });
     return () => minimap.destroy();
-  }, [explorerItem.explorerId, isOpen]);
+  }, [minimap, isOpen, width, height]);
 
   const onCenter = useCallback(
     (event: React.MouseEvent) => {
@@ -360,16 +365,9 @@ function Minimap({
 
   return (
     <MinimapContainer>
-      {isOpen && (
+      {isOpen && width > 0 && height > 0 && (
         <MinimapBox overflow="hidden">
-          <Box
-            ref={minimapDomRef}
-            width="320px"
-            height="240px"
-            overflow="hidden"
-            sx={{ transition: 'with 200ms' }}
-            onClick={onCenter}
-          />
+          <Box ref={minimapDomRef} width={width} height={height} overflow="hidden" onClick={onCenter} />
           <MinimapAreaBox explorerItem={explorerItem} />
         </MinimapBox>
       )}

@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { UiProvider } from '@nebula-contrib/studio-ui';
 import { ExplainInfo, type ExplainInfoProps } from '@nebula-contrib/studio-ui/console';
 import '@nebula-contrib/studio-ui/styles.css';
+import { Graphs, Rows } from './results';
 
 const summary: ExplainInfoProps['summary'] = {
   buildTimeUs: 100,
@@ -32,6 +33,12 @@ const summary: ExplainInfoProps['summary'] = {
 
 createRoot(document.querySelector('main')!).render(
   <UiProvider locale="en_US">
-    <ExplainInfo className="embedded-plan" summary={summary} />
+    {location.search === '?rows' ? (
+      <Rows />
+    ) : location.search === '?graphs' ? (
+      <Graphs />
+    ) : (
+      <ExplainInfo className="embedded-plan" summary={summary} />
+    )}
   </UiProvider>
 );

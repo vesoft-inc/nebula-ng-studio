@@ -65,7 +65,6 @@ function RightSideTool({
         <RadioGroup
           row
           sx={{ marginY: 1 }}
-          name="entityType"
           value={curEntityType}
           onChange={(e) => setCurEntityType(e.target.value as GraphEntityType | 'all')}
         >
@@ -96,7 +95,9 @@ function RightSideTool({
 const observedRightSideTool = observer(RightSideTool);
 
 function Drawer({ explorerItem }: { explorerItem: GraphWorkspaceStore }) {
+  const { t } = useTranslation('explorer');
   const [isOpen, setIsOpen] = useState(false);
+  const panelWidth = 'min(348px, 100% - 24px)';
 
   const toggleDrawer = () => {
     setIsOpen(!isOpen);
@@ -106,18 +107,21 @@ function Drawer({ explorerItem }: { explorerItem: GraphWorkspaceStore }) {
     <>
       {/* Toggle Button */}
       <IconButton
+        aria-label={t('style')}
+        aria-expanded={isOpen}
         onClick={toggleDrawer}
         sx={{
           position: 'absolute',
           top: '50%',
-          right: 0,
-          transform: `translateY(-50%) translateX(${isOpen ? '-348px' : '0'})`,
+          right: isOpen ? panelWidth : 0,
+          transform: 'translateY(-50%)',
           zIndex: (theme) => theme.zIndex.drawer,
           backgroundColor: (theme) => theme.palette.vesoft.v2.bg1,
           border: (theme) => `1px solid ${theme.palette.vesoft.v2.divider2}`,
           borderRight: 'none',
           borderRadius: '6px 0 0 6px',
-          width: 12,
+          width: 24,
+          padding: 0,
           height: 40,
           transition: 'all 0.3s ease-in-out',
           '&:hover': {
@@ -144,11 +148,12 @@ function Drawer({ explorerItem }: { explorerItem: GraphWorkspaceStore }) {
 
       {/* Drawer Panel */}
       <Box
+        inert={!isOpen}
         sx={{
           position: 'absolute',
           top: 0,
           right: 0,
-          width: 348,
+          width: panelWidth,
           height: '100%',
           backgroundColor: (theme) => theme.palette.vesoft.v2.bg1,
           borderLeft: (theme) => `1px solid ${theme.palette.vesoft.v2.divider2}`,

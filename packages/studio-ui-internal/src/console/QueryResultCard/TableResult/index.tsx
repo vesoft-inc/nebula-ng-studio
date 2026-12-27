@@ -1,41 +1,43 @@
-import { observer } from 'mobx-react-lite';
+import { useMemo } from 'react';
 import Box from '@mui/material/Box';
 import { Table } from '../../../shared/index';
-import { ConsoleResult } from '../../types';
 import { useTranslation } from 'react-i18next';
+import { MRT_TablePagination } from 'material-react-table';
 import { MRT_Localization_ZH_HANS } from 'material-react-table/locales/zh-Hans';
-import { JSONBig, transformNebulaResult } from '../../../shared/utilities';
+import { JSONBig } from '../../../shared/utilities';
 import { Language } from '../../../locales/index';
+import { resultCell, type ResultDataProps } from '../resultData';
 
-function TableResult({ result, searchValue }: { result: ConsoleResult; searchValue?: string }) {
+export default function TableResult<T extends object>(props: ResultDataProps<T> & { searchValue?: string }) {
   const { t, i18n } = useTranslation(['graph']);
-  const { headers = [], tables = [] } = result.data || {};
-  const columns = (headers || []).map((header) => ({
-    accessorFn: (row: Record<string, string>) => row[header],
-    header,
-  }));
-  const allData = tables.map((item) => {
-    const obj = (headers || []).reduce(
-      (acc, key) => {
-        acc[key] = JSONBig.stringify(transformNebulaResult(item[key]));
-        return acc;
-      },
-      {} as Record<string, string>
-    );
-    return obj;
-  });
-
-  // Filter data based on search value
-  const data = searchValue
-    ? allData.filter((row) =>
-        Object.values(row).some((value) => value.toLowerCase().includes(searchValue.toLowerCase()))
-      )
-    : allData;
+  const result = 'data' in props ? props.data : props.result.data;
+  const { columns, rows } = useMemo(() => {
+    const { headers = [], tables = [] } = result ?? {};
+    return {
+      columns: headers.map((header, index) => ({
+        id: `${index}:${header}`,
+        accessorFn: (row: string[]) => row[index],
+        header,
+      })),
+      rows: tables.map((row) => headers.map((key) => JSONBig.stringify(resultCell(row, key)) ?? '')),
+    };
+  }, [result]);
+  const search = props.searchValue?.toLowerCase();
+  const data = useMemo(
+    () => (search ? rows.filter((row) => row.some((value) => value.toLowerCase().includes(search))) : rows),
+    [rows, search]
+  );
 
   const localization = i18n.language === Language.EN_US ? undefined : MRT_Localization_ZH_HANS;
 
   return (
-    <Box m={0} p={0} height="100%" overflow="hidden">
+    <Box
+      m={0}
+      p={0}
+      height="100%"
+      overflow="hidden"
+      sx={{ '&, & *, & *::before, & *::after': { boxSizing: 'border-box' } }}
+    >
       <Table
         localeText={{
           noDataTip: t('noDataTip', { ns: 'graph' }),
@@ -70,23 +72,22 @@ function TableResult({ result, searchValue }: { result: ConsoleResult; searchVal
             borderRadius: 0,
             border: 'none',
             height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
             background: (theme) => theme.palette.vesoft.v2.bg1,
           },
         }}
-        muiBottomToolbarProps={{
-          sx: {
-            boxShadow: 'none',
-            background: (theme) => theme.palette.vesoft.v2.bg1,
-          },
-        }}
+        // The default toolbar uses the window width to absolutely position pagination.
+        // Keep it in normal flow so wrapped controls also fit a narrow embed.
+        renderBottomToolbar={({ table }) => (
+          <Box display="flex" flexShrink={0} justifyContent="flex-end" overflow="auto" maxHeight="50%">
+            <MRT_TablePagination table={table} />
+          </Box>
+        )}
         paginationDisplayMode="pages"
-        muiTableContainerProps={{ sx: { height: 'calc(100% - 40px)' } }}
+        muiTableContainerProps={{ sx: { flex: 1, minHeight: 0, maxHeight: 'none' } }}
         localization={localization}
       />
     </Box>
   );
 }
-
-const observedTableResult = observer(TableResult);
-
-export default observedTableResult;

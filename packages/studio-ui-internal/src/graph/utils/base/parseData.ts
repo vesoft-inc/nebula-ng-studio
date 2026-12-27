@@ -35,6 +35,6 @@ export const parseEdgeValueToLinkObject = (data: EdgeValue | PathValue<GraphEdge
   } as LinkObject;
 };
 
-export function isEdgeNodeValue(value: GraphNodeValue | GraphEdgeValue): boolean {
+export function isEdgeNodeValue(value: GraphNodeValue | GraphEdgeValue): value is GraphEdgeValue {
   return 'srcId' in value && 'dstId' in value;
 }

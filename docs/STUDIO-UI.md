@@ -7,7 +7,7 @@ Exact Props and service signatures live in [services.ts](../packages/studio-ui/s
 | Entry                                                           | Composition unit                                                                                              |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Root                                                            | `UiProvider`: theme, locale, instance modals; `StudioProvider`: domain services and scope                     |
-| `/console`                                                      | `ConsoleWorkbench`, `ExplainInfo`                                                                             |
+| `/console`                                                      | `ConsoleWorkbench`, `TableResultView`, `RawResultView`, `GraphResultView`, `ExplainInfo`                         |
 | `/schema`                                                       | `SchemaList`, `GraphTypeList`, `GraphList`, `GraphInfo`, `CreateGraphDialog`, `SchemaTree`, `SchemaTreePanel` |
 | `/schema-editor`                                                | `SchemaEditorWorkbench`, `SketchList`                                                                         |
 | `/explorer`                                                     | `SnapshotList`, `ExplorerGraph` for a specific `snapshotId`                                                   |
@@ -25,6 +25,36 @@ Exact Props and service signatures live in [services.ts](../packages/studio-ui/s
 - `UiProvider` disables CSS baseline by default and owns its modals. Import `/styles.css` once. Monaco themes apply to the entire page; editors must use a consistent mode.
 
 Evidence: [provider.test.tsx](../packages/studio-ui/src/provider.test.tsx), [scope.ts](../packages/studio-ui/src/internal/scope.ts).
+
+## Standalone query results
+
+Pass the same `GQLResult<T>` to any combination of result views under one `UiProvider`. The host runs the query and handles errors. These views also work inside an existing `StudioProvider` and do not occupy the Console workbench slot.
+
+```tsx
+import type { GQLResult } from '@nebula-contrib/studio-core/contracts';
+import { UiProvider } from '@nebula-contrib/studio-ui';
+import { GraphResultView, RawResultView, TableResultView } from '@nebula-contrib/studio-ui/console';
+import '@nebula-contrib/studio-ui/styles.css';
+
+export function Results<T extends object>({ data, search }: { data: GQLResult<T>; search?: string }) {
+  return (
+    <UiProvider>
+      <TableResultView data={data} searchValue={search} style={{ height: 320 }} />
+      <RawResultView data={data} style={{ height: 320 }} />
+      <GraphResultView data={data} maxNodes={500} style={{ height: 480 }} />
+    </UiProvider>
+  );
+}
+```
+
+Give each view a height through `className`, `style` or its parent. Keep the result stable during unrelated renders and supply a new result with a new `tables` array for each query. For HTTP responses containing 64-bit integers, decode the response text with `parseResponseBody` from `@nebula-contrib/studio-core/request` before passing the successful response's `data` to the views. Precision lost during native JSON parsing cannot be recovered.
+
+- `TableResultView` uses the column names in `headers` literally, in order. It supports sorting and pagination. The optional `searchValue` filters the displayed cells by case-insensitive substring and leaves other views unchanged.
+- `RawResultView` shows a read-only, formatted JSON array of the projected rows. Both views unwrap Graphd values like the Console. An empty result shows `[]` in the JSON viewer.
+- `GraphResultView` displays returned nodes, edges with both endpoints present, and paths. Return both endpoints alongside each edge, for example `MATCH (a)-[e]->(b) RETURN a, e, b`. No graph metadata, snapshot or query service is needed. Selecting an entity shows its JSON. Results without nodes show the localized empty state.
+- `maxNodes` limits unique nodes in encounter order and drops edges to omitted nodes. The default is 1000. Zero shows the empty state. Changing the effective limit or replacing `tables` resets layout and selection for that instance.
+
+[Browser tests for standalone results](../e2e/studio-ui/query-results.spec.ts)
 
 ## Standalone execution plans
 

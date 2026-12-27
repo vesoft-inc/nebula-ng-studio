@@ -1,35 +1,40 @@
-import { useState } from 'react';
+import { Suspense, useMemo } from 'react';
 import { useTheme, Box } from '@mui/material';
-import MonacoEditor from '../../../editor/MonacoEditor/index';
-import { JSONBig, transformNebulaResult } from '../../../shared/utilities';
-import { ConsoleResult } from '../../types';
+import { LazyMonacoEditor } from '../../../editor/GqlEditor';
+import { JSONBig } from '../../../shared/utilities';
+import { resultCell, type ResultDataProps } from '../resultData';
 
-export default function RawResult({ result }: { result: ConsoleResult }) {
+export default function RawResult<T extends object>(props: ResultDataProps<T>) {
   const themeMode = useTheme().palette.mode;
-  const { headers = [], tables = [] } = result.data || {};
-  const [dstStr] = useState(() => {
-    const dst = tables.map((item) => {
-      const obj = (headers || []).reduce(
-        (acc, key) => {
-          acc[key] = transformNebulaResult(item[key]);
-          return acc;
-        },
-        {} as Record<string, unknown>
-      );
-      return obj;
-    });
-    return JSONBig.stringify(dst, null, 2);
-  });
+  const data = 'data' in props ? props.data : props.result.data;
+  const json = useMemo(() => {
+    const { headers = [], tables = [] } = data ?? {};
+    const rows = tables.map((row) => Object.fromEntries(headers.map((key) => [key, resultCell(row, key)])));
+    return JSONBig.stringify(rows, null, 2);
+  }, [data]);
 
   return (
     <Box
       m={0}
       p={0}
       height="100%"
-      overflow="auto"
-      sx={{ position: 'relative', border: (theme) => `1px solid ${theme.palette.vesoft.v2.divider2}` }}
+      overflow="hidden"
+      sx={{
+        boxSizing: 'border-box',
+        position: 'relative',
+        border: (theme) => `1px solid ${theme.palette.vesoft.v2.divider2}`,
+      }}
     >
-      <MonacoEditor value={dstStr} readOnly language="json" themeMode={themeMode} />
+      <Suspense>
+        <LazyMonacoEditor
+          value={json}
+          readOnly
+          language="json"
+          themeMode={themeMode}
+          // Sticky scroll can request line numbers from the previous, longer result.
+          onMount={(editor) => editor.updateOptions({ stickyScroll: { enabled: false } })}
+        />
+      </Suspense>
     </Box>
   );
 }

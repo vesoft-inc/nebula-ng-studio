@@ -63,7 +63,7 @@ the desktop app retain the server-only manifest and show only the Web table.
 
 ## Browser regression
 
-Run `pnpm test:e2e:install` and `pnpm test:e2e:studio-ui` for the [standalone execution plan tests](../e2e/studio-ui/explain-info.spec.ts). The command builds the public package, type-checks and bundles a [consumer](../packages/studio-ui/e2e/main.tsx) against its published entry points, and serves it on loopback port 4178. The tests exercise host CSS and parent sizing, overflow without CssBaseline, narrow containers, resizing and drawer interaction. They need neither Web nor a running database.
+Run `pnpm test:e2e:install` and `pnpm test:e2e:studio-ui` for the [standalone execution plans](../e2e/studio-ui/explain-info.spec.ts) and [query result views](../e2e/studio-ui/query-results.spec.ts). The command builds the public package, type-checks and bundles a [consumer](../packages/studio-ui/e2e/main.tsx) against its published entry points, and serves it on loopback port 4178. Tests exercise host sizing without CssBaseline, narrow containers, drawer interaction, table search and pagination, read-only JSON, large integers, graph selection and replacement, and concurrent canvases. They need neither Web nor a running database.
 
 Run `pnpm build:server`, `pnpm test:e2e:install` and `pnpm test:e2e:server` to check the production login page. Playwright starts two local Go Server processes on ports 4176 and 4177. Both serve the same staged Web build from `apps/server/assets/public`, one at the root and one under `/studio`. The [login regression](../e2e/server/login.spec.ts) checks the browser's module and stylesheet responses and waits for the form to render. It requires no Graphd credentials.
 

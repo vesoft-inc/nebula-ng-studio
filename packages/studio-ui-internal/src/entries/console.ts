@@ -15,7 +15,7 @@ export { default as QueryErrorView } from '../console/QueryResultCard/ErrorResul
 export { default as QueryStatsView } from '../console/QueryResultCard/StatsResult/index';
 export { default as PlanResultView } from '../console/QueryResultCard/PlanResult/index';
 export { default as RawResultView } from '../console/QueryResultCard/RawResult/index';
-export { default as GraphResultView } from '../console/QueryResultCard/GraphResult/index';
+export { default as GraphResultView, StandaloneGraphResultView } from '../console/QueryResultCard/GraphResult/index';
 export { default as ExecutionPlanView } from '../console/ExecutionPlanView/index';
 export { default as PlanNodeDetails } from '../console/ExecutionPlanView/PlanNodeDrawer/index';
 export { default as ConsoleWorkbench } from '../console/ConsoleWorkbench';
