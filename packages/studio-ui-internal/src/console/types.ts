@@ -1,4 +1,5 @@
-import type { GQLResult, GQLResultPlanInfo } from '@nebula-contrib/studio-core/contracts';
+import type { GQLResult } from '@nebula-contrib/studio-core/contracts';
+import type { PreparedExecutionPlan } from './prepareExecutionPlan';
 
 export type ConsoleResult<T extends object = Record<string, unknown>> = {
   id: string;
@@ -11,15 +12,8 @@ export type ConsoleResult<T extends object = Record<string, unknown>> = {
   destroy: () => void;
 };
 
-/** Presentation fields are populated by the plan view, not returned by the query protocol. */
-export interface PlanNodeData extends Omit<GQLResultPlanInfo, 'children'> {
-  groupId: string;
+export interface PlanNodeData extends Omit<PreparedExecutionPlan, 'unionGroupId' | 'children'> {
   unionGroupId?: string;
-  showName: string;
   timeMsPercent?: number;
   children: PlanNodeData[];
-}
-
-export function toPlanNodeData(node: GQLResultPlanInfo): PlanNodeData {
-  return { ...node, groupId: '', showName: node.name, children: (node.children ?? []).map(toPlanNodeData) };
 }

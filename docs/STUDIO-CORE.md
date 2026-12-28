@@ -13,7 +13,7 @@
 
 Import each capability from its listed entry.
 
-`parsePropertyDataType` returns plain `PropertyTypeDefinition`, without editor IDs, styles, or clone methods. `GQLResultPlanInfo` excludes display groups and time percentages; internal `PlanNodeData` owns those fields.
+`parsePropertyDataType` returns plain `PropertyTypeDefinition`, without editor IDs, styles, or clone methods. `GQLResultPlanInfo` describes the server tree. [UI execution plans](STUDIO-UI.md#standalone-execution-plans) add display groups and labels to a copy. Internal `PlanNodeData` adds timing percentages.
 
 Schema metadata rows may include `comment`. Use `readGraphTypeComments` and `readGraphComment` on canonical `SHOW CREATE` results when a row omits the column. The graph type reader keeps node and edge names separate and exposes each property's definition without its key or comment clauses. Its `notNull` flag records an explicit `NOT NULL` option. Compare it with the effective nullability from `DESCRIBE` before generating a comment-only modification.
 

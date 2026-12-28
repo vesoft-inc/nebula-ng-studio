@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import GroupButton from '../../../shared/SegmentButton/index';
 import { PlanNodeData as GQLResultPlanInfo } from '../../types';
 import { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
-import { formatMicroseconds } from '../../../shared/utilities';
+import { formatMicroseconds } from '../../../shared/formatMicroseconds';
 import {
   DrawerToggle,
   DrawerContainer,
@@ -26,7 +26,7 @@ import {
   InfoValueMonospace,
 } from './styles';
 import { PlanNodeDrawerProps, TabType } from './types';
-import { DEFAULT_GROUP_ID } from '../usePlanData';
+import { DEFAULT_GROUP_ID } from '../../prepareExecutionPlan';
 
 // 时间阶段配置
 const TIME_PHASES = {

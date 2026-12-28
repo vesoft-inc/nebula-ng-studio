@@ -12,6 +12,7 @@ import { DescNodeTypeResult } from '@nebula-contrib/studio-core/contracts';
 import { DescTypeItemResult } from '@nebula-contrib/studio-core/contracts';
 import { EdgeValue } from '@nebula-contrib/studio-core/contracts';
 import { GQLResult } from '@nebula-contrib/studio-core/contracts';
+import { GQLResultPlanInfo } from '@nebula-contrib/studio-core/contracts';
 import { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import { GraphItem } from '@nebula-contrib/studio-core/contracts';
 import { GraphType } from '@nebula-contrib/studio-core/contracts';
@@ -461,6 +462,17 @@ export enum OperatorType {
     // (undocumented)
     StartsWith = "STARTS WITH"
 }
+
+// @public
+export interface PreparedExecutionPlan extends Omit<GQLResultPlanInfo, 'children'> {
+    children: PreparedExecutionPlan[];
+    groupId: string;
+    showName: string;
+    unionGroupId: string;
+}
+
+// @public
+export function prepareExecutionPlan(planInfo: GQLResultPlanInfo): PreparedExecutionPlan;
 
 // @public
 export type QueryExecutor = <T extends object>(gql: string, options?: QueryOptions) => Promise<ServerResponse<T>>;

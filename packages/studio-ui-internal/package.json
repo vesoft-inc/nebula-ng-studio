@@ -113,6 +113,12 @@
       "import": "./dist/entries/editor-monaco-component.js",
       "default": "./dist/entries/editor-monaco-component.js"
     },
+    "./explain": {
+      "source": "./src/entries/explain.ts",
+      "types": "./dist/entries/explain.d.ts",
+      "import": "./dist/entries/explain.js",
+      "default": "./dist/entries/explain.js"
+    },
     "./console": {
       "source": "./src/entries/console.ts",
       "types": "./dist/entries/console.d.ts",

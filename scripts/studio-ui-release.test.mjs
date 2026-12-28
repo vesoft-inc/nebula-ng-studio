@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import semver from 'semver';
 import { publicationManifest, publishPackages } from './studio-ui-release.mjs';
 
 const core = { name: '@nebula-contrib/studio-core', version: '0.0.2', integrity: 'sha512-core' };
@@ -51,6 +52,14 @@ test('publication manifests expose built entries and pin the installable Core ve
       /Unpublishable dependency/
     );
   }
+});
+
+test('the UI ships a private MUI X 7 dependency compatible with the React 19 and MUI 7 peers', async () => {
+  const source = JSON.parse(await readFile(new URL('../packages/studio-ui/package.json', import.meta.url), 'utf8'));
+  const manifest = publicationManifest(source, core.version);
+  const pickers = '@mui/x-date-pickers';
+  assert.equal(manifest.peerDependencies[pickers], undefined);
+  assert.ok(semver.subset(manifest.dependencies[pickers], '^7.29.4'));
 });
 
 test('publishes Core before UI, waits for registry readback, and repeats without writes', async () => {

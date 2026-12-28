@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { createTheme, ThemeProvider, useTheme, type Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
+import { createInstance } from 'i18next';
 import { UiProvider, useUi } from './provider';
 import { DARK_PALETTE, LIGHT_PALETTE, ThemeStore } from './theme';
 import { StudioShell } from './shell/StudioShell';
@@ -104,6 +105,34 @@ it('uses the saved standalone theme mode when no host theme is provided', () => 
   );
   expect(actualTheme.palette.mode).toBe('dark');
   expect(actualTheme.palette.vesoft).toEqual(DARK_PALETTE.vesoft);
+});
+
+it('maps common language tags only for the built-in resources', async () => {
+  function Probe() {
+    const { t } = useTranslation('explain');
+    return <span>{t('zoomIn')}</span>;
+  }
+  const host = createInstance();
+  await host.init({ lng: 'en', resources: { 'zh-CN': { explain: { zoomIn: 'Host zoom' } } } });
+  const view = render(
+    <UiProvider locale="zh">
+      <Probe />
+    </UiProvider>
+  );
+  expect(screen.getByText('放大')).toBeTruthy();
+  view.rerender(
+    <UiProvider locale="en-US">
+      <Probe />
+    </UiProvider>
+  );
+  expect(screen.getByText('Zoom In')).toBeTruthy();
+  view.rerender(
+    <UiProvider locale="zh-CN" i18n={host}>
+      <Probe />
+    </UiProvider>
+  );
+  expect(await screen.findByText('Host zoom')).toBeTruthy();
+  expect(host.language).toBe('zh-CN');
 });
 
 it('isolates locale and modal state while using each host theme', () => {

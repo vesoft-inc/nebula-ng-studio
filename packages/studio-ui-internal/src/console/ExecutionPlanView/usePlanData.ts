@@ -1,11 +1,8 @@
-import { toPlanNodeData } from '../types';
+import { prepareExecutionPlan } from '../prepareExecutionPlan';
 import { PlanNodeData as GQLResultPlanInfo } from '../types';
 import { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import { Edge, Node, Position } from '@xyflow/react';
-import { useRef } from 'react';
 import { NodeLevelType } from './styles';
-
-export const DEFAULT_GROUP_ID = 'webgui_group_id';
 
 // 分组节点信息类型定义
 interface GroupNodeInfo {
@@ -18,27 +15,6 @@ interface GroupNodeInfo {
 export const usePlanData = (summary: GQLResultSummary | null) => {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
-  const highlightNodeIdMapRef = useRef<
-    Map<
-      string,
-      {
-        nodeId: string;
-        timeMs: number;
-      }
-    >
-  >(new Map());
-
-  const totalTimeMsRef = useRef<number>(0);
-
-  // Check if grouping should be disabled based on explainType
-  const shouldDisableGrouping = useRef<boolean>(false);
-
-  // Detect if this is explain type data (all timeMs are 0 or very low)
-  const isExplainType = useRef<boolean>(false);
-
-  // Get planInfo from summary
-  const planInfo = summary?.planInfo ? toPlanNodeData(summary.planInfo) : undefined;
-
   // 布局配置
   const LAYOUT_CONFIG = {
     NODE_WIDTH: 300,
@@ -273,89 +249,7 @@ export const usePlanData = (summary: GQLResultSummary | null) => {
     return groupPositions;
   };
 
-  // Check if data is explain type by scanning all nodes
-  const detectExplainType = (root: GQLResultPlanInfo) => {
-    let totalTime = 0;
-    const scanNode = (node: GQLResultPlanInfo) => {
-      totalTime += node.timeMs || 0;
-      if (node.children) {
-        node.children.forEach(scanNode);
-      }
-    };
-
-    scanNode(root);
-
-    // Only consider it explain type if all timeMs are exactly 0
-    // Don't use average check as it may incorrectly flag fast queries as explain type
-    isExplainType.current = totalTime === 0;
-  };
-
-  const processPlanInfo = (planInfo: GQLResultPlanInfo, parentUnionGroupId = '') => {
-    const nodeId = planInfo.id;
-    const groupRegex = /\[(.*?)\]/;
-    const match = planInfo.name?.match(groupRegex);
-    const groupName = match?.[1];
-    let groupId = DEFAULT_GROUP_ID;
-    if (groupName) {
-      groupId = groupName;
-    }
-
-    // For explain type data, use a simpler grouping strategy
-    if (isExplainType.current) {
-      // For explain type, create groups based on operation type patterns
-      if (groupName) {
-        groupId = groupName;
-      }
-    }
-
-    // 计算 unionGroupId：父级的 unionGroupId + 当前的 groupId
-    // 如果父级 unionGroupId 的最后一段和当前 groupId 相同，则不重复添加
-    let unionGroupId = groupId || 'default'; // 如果没有 groupId，使用 'default'
-    if (parentUnionGroupId) {
-      if (groupId) {
-        const parentLastSegment = parentUnionGroupId.split('-').pop();
-        if (parentLastSegment !== groupId) {
-          unionGroupId = `${parentUnionGroupId}-${groupId}`;
-        } else {
-          unionGroupId = parentUnionGroupId; // 使用父级的 unionGroupId，不重复添加
-        }
-      } else {
-        unionGroupId = parentUnionGroupId;
-      }
-    }
-
-    planInfo.groupId = groupId;
-    planInfo.unionGroupId = unionGroupId;
-    planInfo.showName = planInfo.name?.replace(groupRegex, '').trim();
-
-    // 使用 unionGroupId 来避免重复
-    const info = highlightNodeIdMapRef.current?.get(unionGroupId);
-    if (info && planInfo.timeMs > info.timeMs) {
-      highlightNodeIdMapRef.current?.set(unionGroupId, {
-        nodeId,
-        timeMs: planInfo.timeMs,
-      });
-    } else {
-      highlightNodeIdMapRef.current?.set(unionGroupId, {
-        nodeId,
-        timeMs: planInfo.timeMs,
-      });
-    }
-    totalTimeMsRef.current += planInfo.timeMs;
-    if (planInfo.children && planInfo.children.length > 0) {
-      planInfo.children.forEach((child) => {
-        processPlanInfo(child, unionGroupId);
-      });
-    }
-  };
-
   const getNodeType = (timeMsPercent: number) => {
-    // For explain type data, use a different logic since all times are 0
-    if (isExplainType.current) {
-      // Use a simple rotation for visual differentiation
-      return NodeLevelType.Level1; // Default to level 1 for explain type
-    }
-
     // Match the ranges defined in styles.tsx
     if (timeMsPercent < 10) {
       return NodeLevelType.Level1; // 0%-10%
@@ -389,23 +283,19 @@ export const usePlanData = (summary: GQLResultSummary | null) => {
     return allNodes;
   };
 
-  // 开始处理根节点
-  if (planInfo) {
-    // Reset refs before processing to ensure correct calculation
-    totalTimeMsRef.current = 0;
-    highlightNodeIdMapRef.current.clear();
-
-    // Check if grouping should be disabled based on explainType
-    const explainType = summary?.explainType || '';
-    shouldDisableGrouping.current = explainType === 'explain' || explainType === 'explain_verbose';
-
-    // First detect the data type
-    detectExplainType(planInfo);
-
-    processPlanInfo(planInfo);
-
-    // 收集所有节点
-    const allNodeInfo = collectAllNodes(planInfo);
+  if (summary?.planInfo) {
+    const { explainType } = summary;
+    const shouldDisableGrouping = explainType === 'explain' || explainType === 'explain_verbose';
+    const allNodeInfo = collectAllNodes(prepareExecutionPlan(summary.planInfo));
+    // A partial PROFILE still has timed nodes, but cannot provide reliable percentages.
+    let totalTimeMs = 0;
+    let hasCompleteTiming = true;
+    for (const { node } of allNodeInfo) {
+      if (node.timeMs === undefined || Number.isNaN(node.timeMs)) hasCompleteTiming = false;
+      else totalTimeMs += node.timeMs;
+    }
+    // A fast PROFILE can have fractional timings. Only a zero total uses untimed coloring.
+    const isExplainType = totalTimeMs === 0;
 
     // 计算每个父节点的子节点数量，用于多子节点的水平分布
     const parentChildrenMap = new Map<string, GroupNodeInfo[]>();
@@ -506,15 +396,15 @@ export const usePlanData = (summary: GQLResultSummary | null) => {
 
               // Calculate time percentage, handle division by zero for explain type
               let timeMsPercent = 0;
-              if (isExplainType.current) {
+              if (isExplainType) {
                 // For explain type, use node index for visual variety (cycling through levels)
                 timeMsPercent = (nodeIndex % 5) * 10 + 5; // This will give us 5, 15, 25, 35, 45, cycling
                 nodeIndex++;
-              } else if (totalTimeMsRef.current > 0) {
-                timeMsPercent = Number(((node.timeMs / totalTimeMsRef.current) * 100).toFixed(2));
+              } else if (hasCompleteTiming && totalTimeMs > 0) {
+                timeMsPercent = Number(((node.timeMs / totalTimeMs) * 100).toFixed(2));
               }
 
-              const nodeType = getNodeType(timeMsPercent);
+              const nodeType = isExplainType ? NodeLevelType.Level1 : getNodeType(timeMsPercent);
 
               // 计算基础水平位置（组中心）
               let relativeX = (basePosition.width - LAYOUT_CONFIG.NODE_WIDTH) / 2;
@@ -582,8 +472,8 @@ export const usePlanData = (summary: GQLResultSummary | null) => {
                 id: nodeId,
                 type: nodeType,
                 position: {
-                  x: shouldDisableGrouping.current ? adjustedNodePos.x : adjustedNodePos.x - basePosition.baseX, // 如果禁用分组，使用绝对坐标
-                  y: shouldDisableGrouping.current ? adjustedNodePos.y : adjustedNodePos.y - basePosition.baseY,
+                  x: shouldDisableGrouping ? adjustedNodePos.x : adjustedNodePos.x - basePosition.baseX, // 如果禁用分组，使用绝对坐标
+                  y: shouldDisableGrouping ? adjustedNodePos.y : adjustedNodePos.y - basePosition.baseY,
                 },
                 data: nodeData,
                 sourcePosition: Position.Bottom,
@@ -593,7 +483,7 @@ export const usePlanData = (summary: GQLResultSummary | null) => {
               };
 
               // Only set parent and extent for grouped nodes (not default group and grouping is enabled)
-              if (!shouldDisableGrouping.current && unionGroupId !== 'default' && unionGroupId !== '') {
+              if (!shouldDisableGrouping && unionGroupId !== 'default' && unionGroupId !== '') {
                 reactFlowNode.parentId = `group-${unionGroupId}`;
                 reactFlowNode.extent = 'parent';
               }
@@ -674,7 +564,7 @@ export const usePlanData = (summary: GQLResultSummary | null) => {
 
     // 创建组节点 - React Flow 原生 group 功能 (only if grouping is enabled)
     const groupNodes: Node[] = [];
-    if (!shouldDisableGrouping.current) {
+    if (!shouldDisableGrouping) {
       finalGroupPositions.forEach((position, unionGroupId) => {
         if (unionGroupId !== 'default' && unionGroupId !== '') {
           // 不为默认组和空组创建背景

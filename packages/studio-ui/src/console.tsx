@@ -1,9 +1,8 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import type { GQLResult, GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
+import type { GQLResult } from '@nebula-contrib/studio-core/contracts';
 import {
   ConsoleController,
   ConsoleWorkbench as InternalConsole,
-  ExecutionPlanView,
   RawResultView as InternalRawResult,
   StandaloneGraphResultView,
   TableResultView as InternalTableResult,
@@ -95,24 +94,7 @@ export function GraphResultView<T extends object>({
   );
 }
 
-/** Props for a standalone EXPLAIN or PROFILE result. */
-export interface ExplainInfoProps {
-  /** Query result summary. Omit planInfo to show the empty state. */
-  summary: GQLResultSummary;
-  /** Class applied to the plan container. */
-  className?: string;
-  /** Container styles. Height defaults to 100% of the parent. */
-  style?: CSSProperties;
-}
-
-/** Displays a query plan under UiProvider without requiring Console services. */
-export function ExplainInfo({ summary, className, style }: ExplainInfoProps): ReactElement {
-  return (
-    <WorkbenchContainer className={className} style={style}>
-      <ExecutionPlanView summary={summary} />
-    </WorkbenchContainer>
-  );
-}
+export { ExplainInfo, type ExplainInfoProps } from './explain';
 
 export interface SnapshotReference {
   snapshotId: string;
