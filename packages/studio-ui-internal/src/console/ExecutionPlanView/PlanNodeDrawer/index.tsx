@@ -136,7 +136,7 @@ const TIME_BREAKDOWN_FIELDS = [
 ] as const;
 
 const PlanNodeDrawer: React.FC<PlanNodeDrawerProps> = ({
-  open: _open,
+  open,
   onClose: _onClose,
   nodeData,
   summary,
@@ -146,26 +146,18 @@ const PlanNodeDrawer: React.FC<PlanNodeDrawerProps> = ({
   const theme = useTheme();
   const { t } = useTranslation(['explain']);
   const [activeTab, setActiveTab] = React.useState<TabType>('Time');
-  const [isCollapsed, setIsCollapsed] = React.useState(false); // 控制 drawer 展开/收起状态
-  const [lastSelectedNodeId, setLastSelectedNodeId] = React.useState<string | null>(null); // 跟踪上次选中的节点ID
+  const [isCollapsed, setIsCollapsed] = React.useState(!open);
 
   // 根据是否有选中节点来决定显示内容
   const isNodeSelected = !!nodeData;
 
-  // 当选中新节点时，自动打开抽屉
   React.useEffect(() => {
-    const currentNodeId = nodeData?.id || null;
+    setIsCollapsed(!open);
+  }, [open]);
 
-    // 如果选中了新的节点
-    if (isNodeSelected && currentNodeId !== lastSelectedNodeId) {
-      setIsCollapsed(false); // 自动打开抽屉
-      setLastSelectedNodeId(currentNodeId);
-    }
-    // 如果没有选中节点，重置状态
-    else if (!isNodeSelected) {
-      setLastSelectedNodeId(null);
-    }
-  }, [isNodeSelected, nodeData?.id, lastSelectedNodeId]);
+  React.useEffect(() => {
+    if (nodeData) setIsCollapsed(false);
+  }, [nodeData]);
 
   // 切换 drawer 状态
   const toggleDrawer = () => {
@@ -515,11 +507,11 @@ const PlanNodeDrawer: React.FC<PlanNodeDrawerProps> = ({
   return (
     <>
       <DrawerContainer collapsed={isCollapsed}>
-        <DrawerToggle onClick={toggleDrawer}>
+        <DrawerToggle type="button" aria-label={t('planDetails')} aria-expanded={!isCollapsed} onClick={toggleDrawer}>
           {isCollapsed ? <ChevronLeftFilled /> : <ChevronRightFilled />}
         </DrawerToggle>
 
-        <DrawerContent>{isNodeSelected ? renderNodeDetails() : renderOverview()}</DrawerContent>
+        <DrawerContent inert={isCollapsed}>{isNodeSelected ? renderNodeDetails() : renderOverview()}</DrawerContent>
       </DrawerContainer>
     </>
   );

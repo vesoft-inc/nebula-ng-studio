@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { observable } from 'mobx';
+import { JSONBig } from '@nebula-contrib/studio-core/graph';
 import { GraphEntityType, PropertyDataType, type DescGraphTypeResult } from '@nebula-contrib/studio-core/contracts';
 import type { NodeObject } from '@nebula-contrib/force-graph';
 import { UiProvider } from '../../provider';
@@ -12,13 +13,14 @@ import GraphFilter from '../../explorer/Graph/SiderTools/Panels/GraphFilter';
 import SchemaController from '../../schema/SchemaController';
 import type { QueryExecutor } from '../../shared/query';
 import { CommonGraphContent } from '../components/Content';
-import { OperatorType } from '../constants';
+import { GraphLayoutType, OperatorType } from '../constants';
+import layouts from '../utils/layouts';
 import { ConditionFilter, type SnapshotData } from '../types/explorer';
 import { RawEntityType } from '../types/gql';
 import { VertexFilterDisplay } from './vertexFilter';
 import { GraphWorkspaceStore } from './workspace';
 
-vi.mock('../utils/layouts', () => ({ default: {} }));
+vi.mock('../utils/layouts', () => ({ default: { grid: vi.fn() } }));
 vi.mock('../components/GraphTooltip/index', () => ({ initTooltip: () => () => {} }));
 vi.mock('./two-graph', () => ({
   TwoGraphStore: class {
@@ -112,6 +114,45 @@ function explorer(workspace?: GraphWorkspaceStore) {
   explorers.push(value);
   return value;
 }
+
+describe('graph results', () => {
+  it('discards pending resize and layout work when the canvas is removed', async () => {
+    vi.useFakeTimers();
+    try {
+      const { graph } = workspace();
+      const container = document.createElement('div');
+      graph.initGraph({ container, graphSettings: {} });
+      await graph.setLayout(GraphLayoutType.Grid);
+      graph.destroyGraph();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(layouts.grid).not.toHaveBeenCalled();
+      expect(graph.graphContainer).toBeNull();
+      expect(graph.loading).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps adjacent 64-bit path IDs distinct and removes edges to nodes outside the display limit', () => {
+    const { graph } = workspace();
+    const rows = JSONBig.parse(`[{
+      "p": {"type":"PATH","raw":"path","value":[
+        {"type":"Person","graph":"people","id":288242354815500289,"properties":{}},
+        {"type":"Friend","graph":"people","srcId":288242354815500289,"dstId":288242354815500290,"rank":0,"isDirected":true,"properties":{}},
+        {"type":"Person","graph":"people","id":288242354815500290,"properties":{}}
+      ]},
+      "name":"Ada", "map":{"type":"NODE"}, "count":2, "empty":null, "list":[null,1,"str",true]
+    }]`);
+    const original = JSONBig.stringify(rows);
+    const { vertexes, edges } = graph.parseSubGraph(rows);
+    expect(vertexes.map((node) => node.id)).toEqual(['288242354815500289', '288242354815500290']);
+    expect(edges).toMatchObject([{ source: '288242354815500289', target: '288242354815500290' }]);
+    const limited = graph.parseSubGraph(rows, undefined, { maxNodesLimit: 1 });
+    expect(limited.vertexes).toHaveLength(1);
+    expect(limited.edges).toEqual([]);
+    expect(JSONBig.stringify(rows)).toBe(original);
+  });
+});
 
 describe('graph history', () => {
   it('discards the old redo branch when adding data after undo', () => {

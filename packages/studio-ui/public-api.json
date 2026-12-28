@@ -20,9 +20,17 @@
       "ConsoleWorkbench",
       "ConsoleWorkbenchProps",
       "DEFAULT_CONSOLE_SETTINGS",
+      "ExplainInfo",
+      "ExplainInfoProps",
+      "GraphResultView",
+      "GraphResultViewProps",
       "QueryExecutor",
       "QueryOptions",
-      "SnapshotReference"
+      "RawResultView",
+      "RawResultViewProps",
+      "SnapshotReference",
+      "TableResultView",
+      "TableResultViewProps"
     ]
   },
   "./schema": {

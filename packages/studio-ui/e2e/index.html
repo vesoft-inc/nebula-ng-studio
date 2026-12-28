@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Standalone query results</title>
+    <style>
+      .embedded-table {
+        height: 320px;
+      }
+      .graphs {
+        display: flex;
+        gap: 16px;
+        height: 420px;
+      }
+      .embedded-graph {
+        width: 520px;
+      }
+      @media (min-width: 600px) {
+        .embedded-plan {
+          height: 480px;
+        }
+      }
+      @media (max-width: 599px) {
+        main {
+          height: 360px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

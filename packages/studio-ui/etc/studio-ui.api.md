@@ -11,6 +11,8 @@ import { DescGraphTypeResult } from '@nebula-contrib/studio-core/contracts';
 import { DescNodeTypeResult } from '@nebula-contrib/studio-core/contracts';
 import { DescTypeItemResult } from '@nebula-contrib/studio-core/contracts';
 import { EdgeValue } from '@nebula-contrib/studio-core/contracts';
+import { GQLResult } from '@nebula-contrib/studio-core/contracts';
+import { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import { GraphItem } from '@nebula-contrib/studio-core/contracts';
 import { GraphType } from '@nebula-contrib/studio-core/contracts';
 import { GraphTypeElement } from '@nebula-contrib/studio-core/contracts';
@@ -126,6 +128,16 @@ export const en_US: Record<string, Record<string, unknown>>;
 
 // @public (undocumented)
 export function encodeSnapshotPayload(payload: SnapshotPayload): string;
+
+// @public
+export function ExplainInfo(input: ExplainInfoProps): ReactElement;
+
+// @public
+export interface ExplainInfoProps {
+    className?: string;
+    style?: CSSProperties;
+    summary: GQLResultSummary;
+}
 
 // @public (undocumented)
 export function ExplorerGraph(input: ExplorerGraphProps): ReactElement | null;
@@ -288,6 +300,17 @@ export interface GraphListProps {
     style?: CSSProperties;
 }
 
+// @public
+export function GraphResultView<T extends object>(input: GraphResultViewProps<T>): ReactElement;
+
+// @public
+export interface GraphResultViewProps<T extends object = Record<string, unknown>> {
+    className?: string;
+    data: GQLResult<T>;
+    maxNodes?: number;
+    style?: CSSProperties;
+}
+
 // @public (undocumented)
 export function GraphTypeList(input: GraphTypeListProps): ReactElement | null;
 
@@ -446,6 +469,16 @@ export type QueryExecutor = <T extends object>(gql: string, options?: QueryOptio
 export interface QueryOptions {
     queryTimeout?: number;
     signal?: AbortSignal;
+}
+
+// @public
+export function RawResultView<T extends object>(input: RawResultViewProps<T>): ReactElement;
+
+// @public
+export interface RawResultViewProps<T extends object = Record<string, unknown>> {
+    className?: string;
+    data: GQLResult<T>;
+    style?: CSSProperties;
 }
 
 // @public (undocumented)
@@ -918,6 +951,17 @@ export interface StudioServices {
     schema?: SchemaServices;
     // (undocumented)
     schemaEditor?: SchemaEditorServices;
+}
+
+// @public
+export function TableResultView<T extends object>(input: TableResultViewProps<T>): ReactElement;
+
+// @public
+export interface TableResultViewProps<T extends object = Record<string, unknown>> {
+    className?: string;
+    data: GQLResult<T>;
+    searchValue?: string;
+    style?: CSSProperties;
 }
 
 // @public (undocumented)

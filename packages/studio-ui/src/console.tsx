@@ -1,5 +1,13 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { ConsoleController, ConsoleWorkbench as InternalConsole } from '@nebula-contrib/studio-ui-internal/console';
+import type { GQLResult, GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
+import {
+  ConsoleController,
+  ConsoleWorkbench as InternalConsole,
+  ExecutionPlanView,
+  RawResultView as InternalRawResult,
+  StandaloneGraphResultView,
+  TableResultView as InternalTableResult,
+} from '@nebula-contrib/studio-ui-internal/console';
 import { ensureExplorerSnapshot } from '@nebula-contrib/studio-ui-internal/integrations/console-explorer';
 import { useModal } from '@nebula-contrib/studio-ui-internal/modal';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +23,97 @@ import { CONSOLE_DEFAULT_LOCAL_SETTINGS } from '@nebula-contrib/studio-ui-intern
 
 export type { ConsoleServices, ConsoleSettings, QueryExecutor, QueryOptions } from './services';
 export const DEFAULT_CONSOLE_SETTINGS: ConsoleSettings = CONSOLE_DEFAULT_LOCAL_SETTINGS;
+
+/** Props for a standalone query result table. */
+export interface TableResultViewProps<T extends object = Record<string, unknown>> {
+  /** Rows and column order come from the query result. */
+  data: GQLResult<T>;
+  /** Case-insensitive substring filter across displayed cells. */
+  searchValue?: string;
+  /** Class applied to the table container. */
+  className?: string;
+  /** Height defaults to 100% of the parent. */
+  style?: CSSProperties;
+}
+
+/** Displays sortable, paginated rows under UiProvider without executing a query. */
+export function TableResultView<T extends object>({
+  data,
+  searchValue,
+  className,
+  style,
+}: TableResultViewProps<T>): ReactElement {
+  return (
+    <WorkbenchContainer className={className} style={style}>
+      <InternalTableResult data={data} searchValue={searchValue} />
+    </WorkbenchContainer>
+  );
+}
+
+/** Props for the read-only JSON view of a query result. */
+export interface RawResultViewProps<T extends object = Record<string, unknown>> {
+  /** Supply a new result when the query changes. */
+  data: GQLResult<T>;
+  /** Class applied to the JSON viewer container. */
+  className?: string;
+  /** Height defaults to 100% of the parent. */
+  style?: CSSProperties;
+}
+
+/** Displays the result rows as formatted JSON under UiProvider. */
+export function RawResultView<T extends object>({ data, className, style }: RawResultViewProps<T>): ReactElement {
+  return (
+    <WorkbenchContainer className={className} style={style}>
+      <InternalRawResult data={data} />
+    </WorkbenchContainer>
+  );
+}
+
+/** Props for a standalone graph built from the supplied query rows. */
+export interface GraphResultViewProps<T extends object = Record<string, unknown>> {
+  /** Return nodes and their connecting edges, or paths. Replace tables to reset the graph. */
+  data: GQLResult<T>;
+  /** Maximum unique nodes to display. Defaults to 1000. Zero shows the empty state. */
+  maxNodes?: number;
+  /** Class applied to the graph container. */
+  className?: string;
+  /** Height defaults to 100% of the parent. */
+  style?: CSSProperties;
+}
+
+/** Displays an interactive graph under UiProvider without fetching metadata or creating snapshots. */
+export function GraphResultView<T extends object>({
+  data,
+  maxNodes,
+  className,
+  style,
+}: GraphResultViewProps<T>): ReactElement {
+  return (
+    <WorkbenchContainer className={className} style={style}>
+      <StandaloneGraphResultView data={data} maxNodes={maxNodes} />
+    </WorkbenchContainer>
+  );
+}
+
+/** Props for a standalone EXPLAIN or PROFILE result. */
+export interface ExplainInfoProps {
+  /** Query result summary. Omit planInfo to show the empty state. */
+  summary: GQLResultSummary;
+  /** Class applied to the plan container. */
+  className?: string;
+  /** Container styles. Height defaults to 100% of the parent. */
+  style?: CSSProperties;
+}
+
+/** Displays a query plan under UiProvider without requiring Console services. */
+export function ExplainInfo({ summary, className, style }: ExplainInfoProps): ReactElement {
+  return (
+    <WorkbenchContainer className={className} style={style}>
+      <ExecutionPlanView summary={summary} />
+    </WorkbenchContainer>
+  );
+}
+
 export interface SnapshotReference {
   snapshotId: string;
 }

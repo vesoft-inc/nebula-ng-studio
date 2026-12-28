@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import styles from './container.module.css';
 
 export function WorkbenchContainer({
   children,
@@ -10,7 +11,7 @@ export function WorkbenchContainer({
   style?: CSSProperties;
 }) {
   return (
-    <div className={className} style={{ height: '100%', minHeight: 0, minWidth: 0, ...style }}>
+    <div className={className ? `${styles.container} ${className}` : styles.container} style={style}>
       {children}
     </div>
   );

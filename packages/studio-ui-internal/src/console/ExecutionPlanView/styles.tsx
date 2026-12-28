@@ -104,6 +104,8 @@ export const ContainerMap = {
 export const ExplainInfoContainer = styled(Box)(({ theme }) => ({
   width: '100%',
   height: '100%',
+  // Standalone hosts can omit CssBaseline.
+  '&, & *, & *::before, & *::after': { boxSizing: 'border-box' },
   backgroundColor: `${theme.palette.vesoft.v2.bg5}`,
   overflow: 'hidden',
   '& .react-flow__controls': {

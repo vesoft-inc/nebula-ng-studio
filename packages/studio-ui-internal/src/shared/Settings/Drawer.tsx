@@ -25,12 +25,15 @@ export function SettingsDrawer({
   const { t } = useTranslation(['explorer'], { keyPrefix: 'settings' });
   return (
     <Box
+      inert={!open}
       sx={{
         position: 'absolute',
         top: 0,
         left: 0,
         width: '100%',
         height: '100%',
+        // A translated drawer must not extend the workbench's horizontal scroll range.
+        overflow: 'clip',
         pointerEvents: open ? 'auto' : 'none',
       }}
     >

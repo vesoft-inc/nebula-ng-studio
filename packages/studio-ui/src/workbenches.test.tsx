@@ -1,7 +1,10 @@
 import { createRef, useEffect, useRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GQLResult } from '@nebula-contrib/studio-core/contracts';
+import { JSONBig } from '@nebula-contrib/studio-core/graph';
 import { StudioProvider, UiProvider } from './provider';
+import { ExplainInfo, GraphResultView, RawResultView, TableResultView, type ExplainInfoProps } from './console';
 import { SchemaList, GraphTypeList, GraphList, GraphInfo, SchemaTree, SchemaItemType } from './schema';
 import { SchemaEditorWorkbench, SketchList } from './schema-editor';
 import { SnapshotList } from './explorer';
@@ -13,6 +16,7 @@ import type { QueryExecutor, StudioServices } from './services';
 vi.mock('@antv/layout-gpu', () => ({ FruchtermanLayout: class {} }));
 vi.mock('../../studio-ui-internal/src/editor/MonacoEditor', () => ({ default: () => null }));
 vi.mock('../../studio-ui-internal/src/editor/GqlEditor', () => ({
+  LazyMonacoEditor: ({ value }: { value: string }) => <pre>{value}</pre>,
   default: function Editor(props: GqlEditorProps) {
     const input = useRef<HTMLTextAreaElement>(null);
     useEffect(() => {
@@ -169,6 +173,91 @@ describe('Host-independent workbenches', () => {
       rawData: expect.objectContaining({ type: SchemaItemType.GraphDescItem }),
     });
     expect(Object.keys(selected.mock.calls[0][0]).sort()).toEqual(['key', 'rawData']);
+  });
+
+  it('shares a typed result across standalone views without applying the table filter to other views', async () => {
+    interface Row {
+      name: string;
+      id: number;
+    }
+    const data: GQLResult<Row> = {
+      headers: ['name', 'id'],
+      tables: JSONBig.parse('[{"name":"Ada","id":9223372036854775807},{"name":"Lin","id":2}]'),
+      latency: 0,
+      duration: 0,
+      summary: {
+        buildTimeUs: 0,
+        optimizeTimeUs: 0,
+        serializeTimeUs: 0,
+        totalServerTimeUs: 0,
+        explainType: '',
+        rowsCount: 2,
+      },
+    };
+    const view = render(
+      <UiProvider locale="en_US">
+        <TableResultView data={data} searchValue="ada" />
+        <RawResultView data={data} />
+        <GraphResultView data={data} />
+      </UiProvider>
+    );
+    expect(await screen.findByRole('cell', { name: '9223372036854775807' })).toBeTruthy();
+    expect(screen.queryByRole('cell', { name: /Lin/ })).toBeNull();
+    await waitFor(() => expect(view.container.querySelector('pre')?.textContent).toContain('9223372036854775807'));
+    expect(view.container.querySelector('pre')?.textContent).toContain('Lin');
+    expect(await screen.findByText('No data to display')).toBeTruthy();
+  });
+
+  it('displays a standalone plan and clears stale selections when a new plan reuses node IDs', async () => {
+    const summary = {
+      buildTimeUs: 0,
+      optimizeTimeUs: 0,
+      totalServerTimeUs: 1000,
+      serializeTimeUs: 0,
+      explainType: 'explain',
+      rowsCount: 0,
+      planInfo: {
+        id: '1',
+        name: 'NodeScan',
+        details: 'Scan Person',
+        columns: [],
+        timeMs: 0,
+        rows: 0,
+        memoryKib: 0,
+        blockedMs: 0,
+        queuedMs: 0,
+        consumeMs: 0,
+        produceMs: 0,
+        finishMs: 0,
+        batches: 0,
+        concurrency: 1,
+        otherStatsJson: '',
+        children: [],
+      },
+    } satisfies ExplainInfoProps['summary'];
+    const host = (value: ExplainInfoProps['summary']) => (
+      <UiProvider locale="en_US">
+        <ExplainInfo summary={value} style={{ height: 480 }} />
+      </UiProvider>
+    );
+    const view = render(host(summary));
+    fireEvent.click(await screen.findByText('NodeScan'));
+    expect(screen.getByText('Scan Person')).toBeTruthy();
+    view.rerender(host({ ...summary }));
+    expect(screen.getByText('Scan Person')).toBeTruthy();
+
+    view.rerender(host({ ...summary, planInfo: { ...summary.planInfo, name: 'Project', details: 'Project name' } }));
+    expect(await screen.findByText('Project')).toBeTruthy();
+    expect(screen.queryByText('NodeScan')).toBeNull();
+    expect(screen.queryByText('Scan Person')).toBeNull();
+
+    view.rerender(host({ ...summary, planInfo: undefined }));
+    expect(screen.getByText('No plan information available')).toBeTruthy();
+    view.rerender(host(summary));
+    fireEvent.click(await screen.findByText('NodeScan'));
+    expect(screen.getByText('Scan Person')).toBeTruthy();
+    view.rerender(host({ ...summary, explainType: 'profile' }));
+    expect(screen.getByText('Top 5 by')).toBeTruthy();
   });
 
   it('keeps standalone editors controlled and exposes only focus', async () => {

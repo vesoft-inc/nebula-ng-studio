@@ -3,6 +3,89 @@ import { expect } from '@playwright/test';
 import { test } from '../support/web';
 import { signIn, readResult, disconnect, runQuery, runButton, gate, enterQuery } from '../support/browser';
 import { failure, ok, table } from '../support/http';
+import { acme, alex, asNode, graphCanvas, paintedColor, serveGraph, worksAt } from '../support/explorer';
+
+test('switches graph selections and keeps nested JSON context when switching result tabs', async ({ page, api }) => {
+  const query = 'MATCH (a)-[e]->(b) RETURN a, e, b';
+  // Keep the same nested object on screen for several pages of JSON.
+  const details = Object.fromEntries(Array.from({ length: 80 }, (_, i) => ['detail' + i, i]));
+  const a = asNode({ ...alex, properties: { ...alex.properties, ...details } });
+  serveGraph(api);
+  api.query = async (gql) =>
+    gql.endsWith(query)
+      ? table([{ a, e: { raw: 'Alex -> Acme', type: 'EDGE', value: worksAt }, b: asNode(acme) }])
+      : undefined;
+  await page.goto('/studio/console');
+  await runQuery(page, query);
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  await tab('Graph').click();
+  const canvas = graphCanvas(page);
+  await expect(canvas).toBeInViewport({ ratio: 1 });
+  const left = (await canvas.boundingBox())!.x;
+  const style = page.getByRole('button', { name: 'Style', exact: true });
+  await style.click();
+  const preview = page.locator('pre');
+  await page.getByTitle('Person', { exact: true }).click();
+  await expect(preview).toContainText('Alex');
+  const edgeType = page.getByTitle('WorksAt', { exact: true });
+  await edgeType.click();
+  await expect(preview).toContainText('WorksAt');
+  await edgeType.click();
+  await expect(preview).toHaveCount(0);
+  await edgeType.click();
+  await expect(preview).toContainText('WorksAt');
+  await page.getByTitle('Company', { exact: true }).click();
+  await expect(preview).toContainText('Acme');
+  // Bringing a type into view must not scroll the entire workbench into its closed Settings drawer.
+  await expect(canvas).toBeInViewport({ ratio: 1 });
+  expect((await canvas.boundingBox())!.x).toBeCloseTo(left, 0);
+  const settingsTitle = page.getByRole('heading', { name: 'Settings', exact: true, includeHidden: true });
+  await expect(settingsTitle).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(settingsTitle).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await expect(settingsTitle).not.toBeInViewport();
+  expect((await canvas.boundingBox())!.x).toBeCloseTo(left, 0);
+  await tab('Raw').click();
+  const raw = page.locator('[data-mode-id="json"]').first();
+  await expect(raw.locator('.view-lines')).toContainText('Alex');
+  await raw.getByRole('textbox').press('PageDown');
+  await expect(raw.locator('.sticky-widget')).toContainText('"a"');
+  await tab('Table').click();
+  await expect(page.getByRole('cell').first()).toContainText('Alex');
+  await tab('Graph').click();
+  await expect.poll(async () => (await paintedColor(canvas, '#8accff'))?.count ?? 0).toBeGreaterThan(6);
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Explore in Explorer' })).toBeEnabled();
+  expect(api.consoleRequests).toHaveLength(1);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('keeps column order and pagination independent across narrow Console cards', async ({ page, api }) => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ b: i + 1 }));
+  api.query = async (gql) => {
+    if (gql.endsWith('RETURN 1 AS a, b')) return table(rows.map(({ b }) => ({ a: 1, b })));
+    if (gql.endsWith('RETURN 2 AS c, b')) return table(rows.map(({ b }) => ({ c: 2, b })));
+    return undefined;
+  };
+  await page.goto('/studio/console');
+  await runQuery(page, 'FOR b IN range(1,12) RETURN 1 AS a, b');
+  await expect(page.getByRole('table')).toHaveCount(1);
+  await runQuery(page, 'FOR b IN range(1,12) RETURN 2 AS c, b');
+  const tables = page.getByRole('table');
+  await expect(tables).toHaveCount(2);
+  await expect(tables.first().getByRole('columnheader')).toHaveText([/^c/, /^b/]);
+  await expect(tables.last().getByRole('columnheader')).toHaveText([/^a/, /^b/]);
+  await page.setViewportSize({ width: 680, height: 920 });
+  const selectors = page.getByRole('combobox', { name: 'Rows per page' });
+  await expect(selectors).toHaveCount(2);
+  await page.getByText('Rows per page', { exact: true }).last().click();
+  await expect(selectors.last()).toBeFocused();
+  await selectors.last().selectOption('5');
+  await expect(tables.last().locator('tbody tr')).toHaveCount(5);
+  await expect(tables.first().locator('tbody tr')).toHaveCount(10);
+  await expect(selectors.first()).toHaveValue('10');
+});
 
 test('opens query plans, shows warnings and exports the profiled result', async ({ page, api }) => {
   const explain = 'EXPLAIN MATCH (n) RETURN n';
