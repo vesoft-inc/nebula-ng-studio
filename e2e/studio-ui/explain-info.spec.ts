@@ -102,6 +102,17 @@ test('zooms the plan and toggles the minimap', async ({ page }) => {
   const host = page.locator('.embedded-plan');
   const node = await expectFittedPlan(host);
   const width = () => node.evaluate((element) => element.getBoundingClientRect().width);
+  // The group can be centered while fitView is still scaling the node.
+  await expect
+    .poll(() =>
+      node.evaluate(async (element) => {
+        const nextWidth = () =>
+          new Promise<number>((resolve) => requestAnimationFrame(() => resolve(element.getBoundingClientRect().width)));
+        const first = await nextWidth();
+        return first > 0 && (await nextWidth()) === first && (await nextWidth()) === first;
+      })
+    )
+    .toBe(true);
   const original = await width();
   await host.getByRole('button', { name: 'Zoom In' }).click();
   await expect.poll(width).toBeGreaterThan(original);
