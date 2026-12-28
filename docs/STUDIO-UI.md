@@ -25,7 +25,7 @@ Exact Props and service signatures live in [services.ts](../packages/studio-ui/s
 - Each StudioProvider permits one active instance of each workbench. `SchemaTreePanel` can share a Provider with a Schema list or detail view. `SnapshotList` and `ExplorerGraph` share one Explorer slot. Mount them on alternate routes, or use separate Providers to display both at once.
 - `UiProvider` disables CSS baseline by default and owns its modals. Import `/styles.css` once. Monaco themes apply to the entire page; editors must use a consistent mode.
 - Share the host's React 19, React DOM, MUI 7 and Emotion 11 peers. `UiProvider` accepts a MUI `theme` or inherits the surrounding theme. Built-in translations recognize `en`, `en-US`, `en_US`, `zh`, `zh-CN`, `zh_CN` and `zh-Hans`. When supplying your own `i18n` instance, use its language keys.
-- Studio's table controls use their own dependency on `@mui/x-date-pickers` 7. The host can use version 8 independently. The execution plan entry loads neither the table nor its date controls.
+- Studio's table controls use `@mui/x-date-pickers` `^7.29.4` as a runtime dependency compatible with React 19 and MUI 7. The host can use version 8 independently. The execution plan entry loads neither the table nor its date controls.
 
 Evidence: [provider.test.tsx](../packages/studio-ui/src/provider.test.tsx), [scope.ts](../packages/studio-ui/src/internal/scope.ts).
 

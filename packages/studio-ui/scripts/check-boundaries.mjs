@@ -262,7 +262,11 @@ if (dist) {
     await checkOrdinaryGraph(resolve(root, entry.import));
     await checkOrdinaryGraph(resolve(root, entry.types));
   }
-  if (!errors.length) await import('./check-explain.mjs');
+  if (!errors.length) {
+    // Schema uses the bundled table. Node ESM must resolve its date controls without a Vite alias.
+    await import('@nebula-contrib/studio-ui/schema');
+    await import('./check-explain.mjs');
+  }
 }
 if (errors.length) {
   console.error(errors.join('\n'));

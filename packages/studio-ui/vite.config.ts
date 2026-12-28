@@ -34,6 +34,12 @@ export default defineConfig({
       output: {
         entryFileNames: '[name].js',
         chunkFileNames: 'chunks/[name]-[hash].js',
+        // MRT imports named controls from MUI X 7 directories that native ESM cannot resolve.
+        paths: {
+          '@mui/x-date-pickers/DatePicker': '@mui/x-date-pickers',
+          '@mui/x-date-pickers/DateTimePicker': '@mui/x-date-pickers',
+          '@mui/x-date-pickers/TimePicker': '@mui/x-date-pickers',
+        },
         manualChunks(id) {
           // Download-only consumers can discard the entire view, including styled components.
           if (id.endsWith('/console/prepareExecutionPlan.ts')) return 'prepareExecutionPlan';
