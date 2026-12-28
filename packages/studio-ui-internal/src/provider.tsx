@@ -8,7 +8,7 @@ import type { i18n as I18n } from 'i18next';
 import ModalStore from './shared/Modal/ModalStore';
 import GlobalModal from './shared/Modal/GlobalModal';
 import { DARK_PALETTE, LIGHT_PALETTE, ThemeStore } from './theme';
-import { createUiI18n } from './locales';
+import { createUiI18n, Language } from './locales';
 
 export interface UiProviderProps {
   children: ReactNode;
@@ -23,6 +23,12 @@ export interface UiProviderProps {
 
 const UiContext = createContext<{ modalStore: ModalStore } | null>(null);
 
+function builtInLocale(locale?: string) {
+  if (locale && /^zh(?:[-_](?:CN|Hans))?$/i.test(locale)) return Language.ZH_CN;
+  if (locale && /^en(?:[-_]US)?$/i.test(locale)) return Language.EN_US;
+  return locale;
+}
+
 /** Supplies standalone defaults while allowing applications to share their theme and translations. */
 export function UiProvider({
   children,
@@ -35,9 +41,11 @@ export function UiProvider({
 }: UiProviderProps) {
   const inheritedTheme = useTheme();
   const hasInheritedTheme = useThemeWithoutDefault<object | null>() !== null;
+  // A host-supplied i18n owns its resource keys and may distinguish regional variants.
+  const language = i18n ? locale : builtInLocale(locale);
   const [defaults] = useState(() => ({
     theme: new ThemeStore().theme,
-    i18n: createUiI18n(locale),
+    i18n: createUiI18n(language),
     modalStore: new ModalStore(),
   }));
   const selectedI18n = i18n ?? defaults.i18n;
@@ -56,8 +64,8 @@ export function UiProvider({
   }, [theme, inheritedTheme, hasInheritedTheme, defaults.theme]);
 
   useEffect(() => {
-    if (locale && selectedI18n.language !== locale) void selectedI18n.changeLanguage(locale);
-  }, [locale, selectedI18n]);
+    if (language && selectedI18n.language !== language) void selectedI18n.changeLanguage(language);
+  }, [language, selectedI18n]);
 
   return (
     <UiContext.Provider value={{ modalStore: selectedModal }}>

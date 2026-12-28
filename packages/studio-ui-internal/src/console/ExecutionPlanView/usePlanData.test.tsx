@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { GQLResultPlanInfo, GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
+import { prepareExecutionPlan, type PreparedExecutionPlan } from '../prepareExecutionPlan';
+import explain from './explain-eg.json?raw';
+import profile from './profile-eg.json?raw';
 import { usePlanData } from './usePlanData';
 
 function node(id: string, name: string, children: GQLResultPlanInfo[] = []): GQLResultPlanInfo {
@@ -31,6 +34,58 @@ function freezeTree(plan: GQLResultPlanInfo) {
   Object.freeze(plan);
 }
 describe('query protocol and plan presentation', () => {
+  it.each([
+    ['explain', explain, '109', 'webgui_group_id-S'],
+    ['profile', profile, 'S2-0-0-110', 'P0-P1-SP0-SP2'],
+  ] as const)('preserves the full %s payload and nested group paths', (explainType, json, id, path) => {
+    // Read the wire examples verbatim, including their null otherStatsJson values.
+    const plan = JSON.parse(json);
+    freezeTree(plan);
+    const prepared = prepareExecutionPlan(plan);
+    const nodes: PreparedExecutionPlan[] = [];
+    function stripMetadata({
+      groupId,
+      unionGroupId,
+      showName,
+      children,
+      ...raw
+    }: PreparedExecutionPlan): GQLResultPlanInfo {
+      nodes.push({ ...raw, groupId, unionGroupId, showName, children });
+      return { ...raw, children: children.map(stripMetadata) };
+    }
+    expect(stripMetadata(prepared)).toStrictEqual(JSON.parse(json));
+    expect(nodes.find((item) => item.id === id)).toMatchObject({ showName: 'EdgeScan', unionGroupId: path });
+    const { result } = renderHook(() =>
+      usePlanData({
+        buildTimeUs: 0,
+        optimizeTimeUs: 0,
+        totalServerTimeUs: 0,
+        serializeTimeUs: 0,
+        rowsCount: 0,
+        explainType,
+        planInfo: plan,
+      })
+    );
+    expect(result.current.allNodesData).toEqual(nodes);
+    expect(result.current.nodes.some((item) => item.type === 'group')).toBe(explainType === 'profile');
+    expect(plan).toStrictEqual(JSON.parse(json));
+  });
+
+  it('keeps ungrouped operators, removes only the first marker and isolates exported arrays', () => {
+    const plan = node('root', 'Limit', [node('scan', ' Scan [A] [B] ', [node('leaf', '[A]Filter')])]);
+    freezeTree(plan);
+    const prepared = prepareExecutionPlan(plan);
+    expect(prepared).toMatchObject({ groupId: 'webgui_group_id', unionGroupId: 'webgui_group_id', showName: 'Limit' });
+    expect(prepared.children[0]).toMatchObject({
+      groupId: 'A',
+      unionGroupId: 'webgui_group_id-A',
+      showName: 'Scan  [B]',
+    });
+    expect(prepared.children[0].children[0].unionGroupId).toBe('webgui_group_id-A');
+    prepared.children[0].columns.push('extra');
+    expect(plan.children[0].columns).toEqual([]);
+  });
+
   it('builds display metadata without modifying raw query results across renders', () => {
     const plan = node('project', 'Project[group]', [node('scan', 'Scan[group]')]);
     const original = JSON.stringify(plan);

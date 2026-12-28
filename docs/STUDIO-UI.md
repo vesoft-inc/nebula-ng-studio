@@ -8,6 +8,7 @@ Exact Props and service signatures live in [services.ts](../packages/studio-ui/s
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Root                                                            | `UiProvider`: theme, locale, instance modals; `StudioProvider`: domain services and scope                     |
 | `/console`                                                      | `ConsoleWorkbench`, `TableResultView`, `RawResultView`, `GraphResultView`, `ExplainInfo`                      |
+| `/explain`                                                      | `ExplainInfo`, `ExplainInfoProps`, `prepareExecutionPlan`, `PreparedExecutionPlan`                            |
 | `/schema`                                                       | `SchemaList`, `GraphTypeList`, `GraphList`, `GraphInfo`, `CreateGraphDialog`, `SchemaTree`, `SchemaTreePanel` |
 | `/schema-editor`                                                | `SchemaEditorWorkbench`, `SketchList`                                                                         |
 | `/explorer`                                                     | `SnapshotList`, `ExplorerGraph` for a specific `snapshotId`                                                   |
@@ -23,6 +24,8 @@ Exact Props and service signatures live in [services.ts](../packages/studio-ui/s
 - `schemaPath` represents a successfully selected remote Schema. The host switches remotely before updating Props. A component switch notifies the host through Provider `onSchemaChange`; changing Props does not perform the remote switch.
 - Each StudioProvider permits one active instance of each workbench. `SchemaTreePanel` can share a Provider with a Schema list or detail view. `SnapshotList` and `ExplorerGraph` share one Explorer slot. Mount them on alternate routes, or use separate Providers to display both at once.
 - `UiProvider` disables CSS baseline by default and owns its modals. Import `/styles.css` once. Monaco themes apply to the entire page; editors must use a consistent mode.
+- Share the host's React 19, React DOM, MUI 7 and Emotion 11 peers. `UiProvider` accepts a MUI `theme` or inherits the surrounding theme. Built-in translations recognize `en`, `en-US`, `en_US`, `zh`, `zh-CN`, `zh_CN` and `zh-Hans`. When supplying your own `i18n` instance, use its language keys.
+- Studio's table controls use their own dependency on `@mui/x-date-pickers` 7. The host can use version 8 independently. The execution plan entry loads neither the table nor its date controls.
 
 Evidence: [provider.test.tsx](../packages/studio-ui/src/provider.test.tsx), [scope.ts](../packages/studio-ui/src/internal/scope.ts).
 
@@ -58,23 +61,33 @@ Give each view a height through `className`, `style` or its parent. Keep the res
 
 ## Standalone execution plans
 
-Use `ExplainInfo` to display an EXPLAIN or PROFILE result in a host page. It takes a `GQLResultSummary` from `@nebula-contrib/studio-core/contracts` and needs only `UiProvider`. It makes no queries and can share a Provider with `ConsoleWorkbench`.
+Use `/explain` to display an EXPLAIN or PROFILE result without loading Console, Monaco, graph result layouts or their assets. It needs only `UiProvider` and makes no queries. Existing `/console` imports of `ExplainInfo` and `ExplainInfoProps` remain supported and use the same component.
 
 ```tsx
+import type { Theme } from '@mui/material/styles';
+import type { GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import { UiProvider } from '@nebula-contrib/studio-ui';
-import { ExplainInfo, type ExplainInfoProps } from '@nebula-contrib/studio-ui/console';
+import { ExplainInfo, prepareExecutionPlan } from '@nebula-contrib/studio-ui/explain';
 import '@nebula-contrib/studio-ui/styles.css';
 
-export function QueryPlan({ summary }: ExplainInfoProps) {
+type Props = { summary: GQLResultSummary; theme: Theme; locale: string };
+
+export function QueryPlan({ summary, theme, locale }: Props) {
   return (
-    <UiProvider>
+    <UiProvider theme={theme} locale={locale}>
       <ExplainInfo summary={summary} style={{ height: 480 }} />
     </UiProvider>
   );
 }
+
+export function planJson({ planInfo }: GQLResultSummary) {
+  return planInfo ? JSON.stringify(prepareExecutionPlan(planInfo), null, 2) : undefined;
+}
 ```
 
 Pass `result.summary` directly. Missing `planInfo` shows a localized empty state. Supply a new `planInfo` object for a new plan. Keeping its reference and `explainType` stable preserves the viewport and selection across renders.
+
+For JSON export, call `prepareExecutionPlan(planInfo: GQLResultPlanInfo): PreparedExecutionPlan` on the root operator. It preserves the original fields and child order and returns a new tree with `groupId`, `unionGroupId` and `showName` on every node. The view uses the same function. An export-only Vite consumer can import just this function and omit the stylesheet and Provider.
 
 Set the height with `className` or `style`, or give the parent a height and let the plan fill it. The plan fits itself to the available space on resize. Below 700px of canvas width, the details panel starts collapsed. Click an operator to inspect it or use the **Plan details** button to toggle the panel. [Standalone browser tests](../e2e/studio-ui/explain-info.spec.ts)
 

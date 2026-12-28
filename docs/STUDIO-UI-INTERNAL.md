@@ -25,7 +25,9 @@ Keep the read-only Monaco editor mounted across embedded result replacements and
 
 Defer a requested graph fit until the canvas has room for its padding. Later resizes preserve manual zoom. In result views, a plain node or edge selection replaces the previous selection across both entity types. Keep modifier-assisted selection additive and retain independent node and edge selections in Explorer. [Canvas interaction tests](../packages/studio-ui-internal/src/graph/stores/two-graph.test.tsx)
 
-`ExecutionPlanView` builds display data from a copy of the query plan. Replacing `summary.planInfo` or changing `summary.explainType` remounts the flow and its details panel together, even when node IDs repeat. [Standalone plan regression](../packages/studio-ui/src/workbenches.test.tsx)
+`ExecutionPlanView` and public `/explain` share [prepareExecutionPlan](../packages/studio-ui-internal/src/console/prepareExecutionPlan.ts). It copies nodes and arrays, takes the first bracketed group from each name (default `webgui_group_id`), removes that marker for display, and appends the group to the parent path when it differs from the last segment. Keep timing percentages, group visibility and layout in the view. [EXPLAIN and PROFILE fixtures](../packages/studio-ui-internal/src/console/ExecutionPlanView/usePlanData.test.tsx)
+
+Replacing `summary.planInfo` or changing `summary.explainType` remounts the flow and its details panel together, even when node IDs repeat. [Standalone plan regression](../packages/studio-ui/src/workbenches.test.tsx)
 
 Use React Flow's measured canvas dimensions to fit the plan and set the drawer default. Crossing twice the drawer width switches between collapsed and expanded. Within the same range, preserve the user's toggle on resize. Reserve space for the toggle even when the drawer fills a narrow panel. Scope border-box sizing to the plan so embedding works with the public Provider's default CSS baseline setting.
 

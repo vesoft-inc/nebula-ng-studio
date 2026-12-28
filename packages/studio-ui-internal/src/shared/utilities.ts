@@ -1,14 +1,12 @@
 import { DEFAULT_SCHEMA_PATH } from './constants';
 import { type Theme } from '@mui/material/styles';
 import { cloneDeep, isEqual, isObject, throttle, unset } from 'lodash';
-import dayjs from 'dayjs';
-import durationPlugin from 'dayjs/plugin/duration';
 import { getGraphEdgeId } from '@nebula-contrib/studio-core/graph';
 export { JSONBig, extractEdgeByEdgeTypeName } from '@nebula-contrib/studio-core/graph';
 export { createUuid } from '@nebula-contrib/studio-core';
 import { LinkObject, NodeObject } from '@nebula-contrib/force-graph';
 
-dayjs.extend(durationPlugin);
+export { formatMicroseconds } from './formatMicroseconds';
 
 import { EdgeValue, GraphEdgeValue, GraphNodeValue, PathValue, VertexValue } from '../graph/types/console';
 import { NODE_SIZE } from '../graph/resultData';
@@ -109,26 +107,6 @@ export function isEqualIgnoringFields<T>(obj1: T, obj2: T, ignoreFields?: Array<
 
   // 使用 Lodash 的 isEqual 函数比较两个清理后的对象
   return isEqual(cleanObj1, cleanObj2);
-}
-
-export function formatMicroseconds(microseconds: number) {
-  const milliseconds = microseconds / 1000;
-  const timeDuration = dayjs.duration(milliseconds, 'milliseconds');
-
-  if (milliseconds < 1000) {
-    return `${milliseconds.toFixed(3)}ms`;
-  } else if (milliseconds < 60000) {
-    // Less than 60 seconds
-    return `${timeDuration.asSeconds().toFixed(2)}s`;
-  } else if (milliseconds < 3600000) {
-    // Less than 60 minutes
-    return `${timeDuration.asMinutes().toFixed(2)}m`;
-  } else if (milliseconds < 86400000) {
-    // Less than 24 hours
-    return `${timeDuration.asHours().toFixed(2)}h`;
-  } else {
-    return `${timeDuration.asDays().toFixed(2)}d`;
-  }
 }
 
 export const parseVertexValueToNodeObject = (

@@ -3,8 +3,8 @@ import { ContainerMap, NodeLevelType, PlanNodeTitle, SpHeader } from './styles';
 import { Typography, useTheme } from '@mui/material';
 import { memo } from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { formatMicroseconds } from '../../shared/utilities';
-import { DEFAULT_GROUP_ID } from './usePlanData';
+import { formatMicroseconds } from '../../shared/formatMicroseconds';
+import { DEFAULT_GROUP_ID } from '../prepareExecutionPlan';
 
 interface BaseNodeProps {
   type: NodeLevelType;

@@ -5,6 +5,7 @@ import type { GQLResult } from '@nebula-contrib/studio-core/contracts';
 import { JSONBig } from '@nebula-contrib/studio-core/graph';
 import { StudioProvider, UiProvider } from './provider';
 import { ExplainInfo, GraphResultView, RawResultView, TableResultView, type ExplainInfoProps } from './console';
+import { ExplainInfo as StandaloneExplainInfo } from './explain';
 import { SchemaList, GraphTypeList, GraphList, GraphInfo, SchemaTree, SchemaItemType } from './schema';
 import { SchemaEditorWorkbench, SketchList } from './schema-editor';
 import { SnapshotList } from './explorer';
@@ -65,6 +66,10 @@ function fixture() {
 }
 
 describe('Host-independent workbenches', () => {
+  it('keeps the existing console export identical to the standalone execution plan', () => {
+    expect(ExplainInfo).toBe(StandaloneExplainInfo);
+  });
+
   it.each(['schemas', 'graph-types', 'graphs', 'graph', 'sketches', 'schema-editor', 'explorer'])(
     'mounts %s without a router or optional persistence services',
     async (kind) => {

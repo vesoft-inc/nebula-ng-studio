@@ -76,3 +76,40 @@ test('keeps the plan and drawer accessible in a narrow host on a wide page', asy
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expectFittedPlan(host);
 });
+
+test('follows host theme, locale and empty state without resetting the selected operator', async ({ page }) => {
+  await page.goto('/');
+  const host = page.locator('.embedded-plan');
+  const node = await expectFittedPlan(host);
+  const canvas = host.locator(':scope > div');
+  const background = await canvas.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await host.getByRole('button', { name: 'Memory' }).click();
+  await expect(host.locator('.stat-value')).toContainText('KB');
+  await node.click();
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await expect(canvas).not.toHaveCSS('background-color', background);
+  await page.getByRole('button', { name: 'Language' }).click();
+  await expect(host.getByRole('button', { name: '执行计划详情' })).toBeVisible();
+  await expect(host.getByText('Scan Person')).toBeVisible();
+  await page.getByRole('button', { name: 'Toggle data' }).click();
+  await expect(host.getByText('暂无计划信息')).toBeVisible();
+  await page.getByRole('button', { name: 'Language' }).click();
+  await expect(host.getByText('No plan information available')).toBeVisible();
+});
+
+test('zooms the plan and toggles the minimap', async ({ page }) => {
+  await page.goto('/');
+  const host = page.locator('.embedded-plan');
+  const node = await expectFittedPlan(host);
+  const width = () => node.evaluate((element) => element.getBoundingClientRect().width);
+  const original = await width();
+  await host.getByRole('button', { name: 'Zoom In' }).click();
+  await expect.poll(width).toBeGreaterThan(original);
+  await host.getByRole('button', { name: 'Zoom Out' }).click();
+  await expect.poll(width).toBeCloseTo(original, 0);
+  await host.getByRole('button', { name: 'Show MiniMap' }).click();
+  const map = host.locator('.react-flow__minimap');
+  await expect(map.locator('.react-flow__minimap-node').first()).toBeVisible();
+  await host.getByRole('button', { name: 'Hide MiniMap' }).click();
+  await expect(map).toHaveCount(0);
+});

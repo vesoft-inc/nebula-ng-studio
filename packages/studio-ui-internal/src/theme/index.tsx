@@ -63,7 +63,7 @@ export class ThemeStore {
   customThemeOptions?: Partial<VesoftThemeOptions>;
 
   constructor(props: { themeOptions?: VesoftThemeOptions } = {}) {
-    const savedMode = LocalStorageUtil.getItem<string>(THEME_MODE_KEY);
+    const savedMode = typeof window !== 'undefined' && LocalStorageUtil.getItem<string>(THEME_MODE_KEY);
     if (savedMode && (savedMode === 'light' || savedMode === 'dark')) {
       this.mode = savedMode;
     }
@@ -222,7 +222,7 @@ export class ThemeStore {
  * Used to control the theme of the entire application.
  * Singleton instance for the entire application.
  */
-export const themeStore = new ThemeStore();
+export const themeStore = /* @__PURE__ */ new ThemeStore();
 /**
  * ThemeWrapper
  * @example
@@ -236,7 +236,7 @@ export const themeStore = new ThemeStore();
  * themeStore.toggleMode('dark' | 'light');
  * ```
  */
-export const ThemeWrapper = observer(function ThemeWrapper({
+export const ThemeWrapper = /* @__PURE__ */ observer(function ThemeWrapper({
   tailwindcss,
   interceptTheme,
   children,

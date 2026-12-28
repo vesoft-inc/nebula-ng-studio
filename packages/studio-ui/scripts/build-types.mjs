@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { rollup } from 'rollup';
 import { dts } from 'rollup-plugin-dts';
@@ -8,8 +8,6 @@ const surface = JSON.parse(await readFile('public-api.json', 'utf8'));
 const external = [...Object.keys(pkg.dependencies), ...Object.keys(pkg.peerDependencies)];
 const internalRoot = resolve('../studio-ui-internal');
 const internalPackage = JSON.parse(await readFile(resolve(internalRoot, 'package.json'), 'utf8'));
-const index = await readFile('.types/index.d.ts', 'utf8');
-await writeFile('.types/index.d.ts', index.replace(/^import ['"][^'"]+\.css['"];?\s*$/gm, ''));
 const bundle = await rollup({
   input: Object.fromEntries(
     Object.entries(surface).map(([entry, spec]) => [
@@ -21,6 +19,10 @@ const bundle = await rollup({
   plugins: [
     {
       name: 'resolve-private-declarations',
+      // Styles are published once as /styles.css, including those used by internal views.
+      transform(code, id) {
+        if (id.endsWith('.d.ts')) return code.replace(/^import ['"][^'"]+\.css['"];?\s*$/gm, '');
+      },
       resolveId(id) {
         if (id === internalPackage.name || id.startsWith(`${internalPackage.name}/`)) {
           const subpath = id === internalPackage.name ? '.' : `.${id.slice(internalPackage.name.length)}`;

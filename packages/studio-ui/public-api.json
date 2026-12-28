@@ -12,6 +12,10 @@
       "UiProviderProps"
     ]
   },
+  "./explain": {
+    "source": "./src/explain.ts",
+    "exports": ["ExplainInfo", "ExplainInfoProps", "prepareExecutionPlan", "PreparedExecutionPlan"]
+  },
   "./console": {
     "source": "./src/console.tsx",
     "exports": [

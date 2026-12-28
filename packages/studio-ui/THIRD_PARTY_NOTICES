@@ -1,8 +1,11 @@
 The bundled graph renderer is based on force-graph (https://github.com/vasturiano/force-graph).
+The bundled table uses material-react-table (https://github.com/KevinVandy/material-react-table).
+The bundled icons use @vesoft-inc/icons (https://github.com/nb-cloud/nebula-graph-icon).
 
 MIT License
 
 Copyright (c) 2018 Vasco Asturiano
+Copyright (c) 2022 Kevin Vandy
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
