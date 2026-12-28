@@ -27,6 +27,8 @@ Defer a requested graph fit until the canvas has room for its padding. Later res
 
 `ExecutionPlanView` and public `/explain` share [prepareExecutionPlan](../packages/studio-ui-internal/src/console/prepareExecutionPlan.ts). It copies nodes and arrays, takes the first bracketed group from each name (default `webgui_group_id`), removes that marker for display, and appends the group to the parent path when it differs from the last segment. Keep timing percentages, group visibility and layout in the view. [EXPLAIN and PROFILE fixtures](../packages/studio-ui-internal/src/console/ExecutionPlanView/usePlanData.test.tsx)
 
+Use untimed coloring when the available timings sum to zero. For a timed plan with a missing or `NaN` operator duration, keep node percentages at zero and use the lowest color level. Complete plans include fractional milliseconds in the total.
+
 Replacing `summary.planInfo` or changing `summary.explainType` remounts the flow and its details panel together, even when node IDs repeat. [Standalone plan regression](../packages/studio-ui/src/workbenches.test.tsx)
 
 Use React Flow's measured canvas dimensions to fit the plan and set the drawer default. Crossing twice the drawer width switches between collapsed and expanded. Within the same range, preserve the user's toggle on resize. Reserve space for the toggle even when the drawer fills a narrow panel. Scope border-box sizing to the plan so embedding works with the public Provider's default CSS baseline setting.

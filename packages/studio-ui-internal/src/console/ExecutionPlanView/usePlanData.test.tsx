@@ -86,6 +86,36 @@ describe('query protocol and plan presentation', () => {
     expect(plan.children[0].columns).toEqual([]);
   });
 
+  it.each([
+    { parent: 5, child: undefined, percentages: [0, 0], levels: ['level1', 'level1'] },
+    { parent: 5, child: NaN, percentages: [0, 0], levels: ['level1', 'level1'] },
+    { parent: 0, child: undefined, percentages: [5, 15], levels: ['level1', 'level1'] },
+    { parent: 0, child: 0, percentages: [5, 15], levels: ['level1', 'level1'] },
+    { parent: 5, child: 0, percentages: [100, 0], levels: ['level5', 'level1'] },
+    { parent: 0.0001, child: 0.0002, percentages: [33.33, 66.67], levels: ['level3', 'level5'] },
+  ])('handles PROFILE timings of $parent and $child ms', ({ parent, child, percentages, levels }) => {
+    const scan = node('scan', 'Scan');
+    // External plans can omit the field even though Studio Server always sends it.
+    if (child === undefined) Reflect.deleteProperty(scan, 'timeMs');
+    else scan.timeMs = child;
+    const planInfo = { ...node('project', 'Project', [scan]), timeMs: parent };
+    freezeTree(planInfo);
+    const { result } = renderHook(() =>
+      usePlanData({
+        buildTimeUs: 0,
+        optimizeTimeUs: 0,
+        totalServerTimeUs: 0,
+        serializeTimeUs: 0,
+        rowsCount: 1,
+        explainType: 'profile',
+        planInfo,
+      })
+    );
+    const operators = result.current.nodes.filter((item) => item.type !== 'group');
+    expect(operators.map((item) => item.data.timeMsPercent)).toEqual(percentages);
+    expect(operators.map((item) => item.type)).toEqual(levels);
+  });
+
   it('builds display metadata without modifying raw query results across renders', () => {
     const plan = node('project', 'Project[group]', [node('scan', 'Scan[group]')]);
     const original = JSON.stringify(plan);

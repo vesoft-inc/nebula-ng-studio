@@ -287,7 +287,13 @@ export const usePlanData = (summary: GQLResultSummary | null) => {
     const { explainType } = summary;
     const shouldDisableGrouping = explainType === 'explain' || explainType === 'explain_verbose';
     const allNodeInfo = collectAllNodes(prepareExecutionPlan(summary.planInfo));
-    const totalTimeMs = allNodeInfo.reduce((total, { node }) => total + (node.timeMs || 0), 0);
+    // A partial PROFILE still has timed nodes, but cannot provide reliable percentages.
+    let totalTimeMs = 0;
+    let hasCompleteTiming = true;
+    for (const { node } of allNodeInfo) {
+      if (node.timeMs === undefined || Number.isNaN(node.timeMs)) hasCompleteTiming = false;
+      else totalTimeMs += node.timeMs;
+    }
     // A fast PROFILE can have fractional timings. Only a zero total uses untimed coloring.
     const isExplainType = totalTimeMs === 0;
 
@@ -394,7 +400,7 @@ export const usePlanData = (summary: GQLResultSummary | null) => {
                 // For explain type, use node index for visual variety (cycling through levels)
                 timeMsPercent = (nodeIndex % 5) * 10 + 5; // This will give us 5, 15, 25, 35, 45, cycling
                 nodeIndex++;
-              } else if (totalTimeMs > 0) {
+              } else if (hasCompleteTiming && totalTimeMs > 0) {
                 timeMsPercent = Number(((node.timeMs / totalTimeMs) * 100).toFixed(2));
               }
 
