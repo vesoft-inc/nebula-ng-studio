@@ -89,6 +89,8 @@ Pass `result.summary` directly. Missing `planInfo` shows a localized empty state
 
 For JSON export, call `prepareExecutionPlan(planInfo: GQLResultPlanInfo): PreparedExecutionPlan` on the root operator. It preserves the original fields and child order and returns a new tree with `groupId`, `unionGroupId` and `showName` on every node. The view uses the same function. An export-only Vite consumer can import just this function and omit the stylesheet and Provider.
 
+The root's `unionGroupId` equals its `groupId`. Each child compares its full `groupId` with the last hyphen-separated segment of the parent path. If they match, the child keeps that path. Otherwise it appends a hyphen and its group ID. Under `A-B`, a child named `Scan[B]` keeps `A-B`, while `Scan[A-B]` produces `A-B-A-B`.
+
 Set the height with `className` or `style`, or give the parent a height and let the plan fill it. The plan fits itself to the available space on resize. Below 700px of canvas width, the details panel starts collapsed. Click an operator to inspect it or use the **Plan details** button to toggle the panel. [Standalone browser tests](../e2e/studio-ui/explain-info.spec.ts)
 
 ## SchemaTree and SchemaTreePanel

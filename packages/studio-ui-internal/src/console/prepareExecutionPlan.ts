@@ -6,7 +6,10 @@ export const DEFAULT_GROUP_ID = 'webgui_group_id';
 export interface PreparedExecutionPlan extends Omit<GQLResultPlanInfo, 'children'> {
   /** First bracketed group in the operator name, or webgui_group_id. */
   groupId: string;
-  /** Nested group path, with consecutive equal groups collapsed. */
+  /**
+   * The path starts with the root group ID. Each child appends its group ID
+   * unless it matches the last hyphen-separated segment of the parent path.
+   */
   unionGroupId: string;
   /** Operator name without the first group marker. */
   showName: string;

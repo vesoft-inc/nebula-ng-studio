@@ -25,7 +25,9 @@ Keep the read-only Monaco editor mounted across embedded result replacements and
 
 Defer a requested graph fit until the canvas has room for its padding. Later resizes preserve manual zoom. In result views, a plain node or edge selection replaces the previous selection across both entity types. Keep modifier-assisted selection additive and retain independent node and edge selections in Explorer. [Canvas interaction tests](../packages/studio-ui-internal/src/graph/stores/two-graph.test.tsx)
 
-`ExecutionPlanView` and public `/explain` share [prepareExecutionPlan](../packages/studio-ui-internal/src/console/prepareExecutionPlan.ts). It copies nodes and arrays, takes the first bracketed group from each name (default `webgui_group_id`), removes that marker for display, and appends the group to the parent path when it differs from the last segment. Keep timing percentages, group visibility and layout in the view. [EXPLAIN and PROFILE fixtures](../packages/studio-ui-internal/src/console/ExecutionPlanView/usePlanData.test.tsx)
+`ExecutionPlanView` and public `/explain` share [prepareExecutionPlan](../packages/studio-ui-internal/src/console/prepareExecutionPlan.ts). It copies nodes and arrays, takes the first bracketed group from each name (default `webgui_group_id`), removes that marker for display, and appends the group to the parent path when it differs from the last hyphen-separated segment.
+
+Every `PreparedExecutionPlan` node has a `unionGroupId`. Internal `PlanNodeData` makes both `unionGroupId` and `timeMsPercent` optional at every depth. Keep timing percentages, group visibility and layout in the view. [EXPLAIN and PROFILE fixtures](../packages/studio-ui-internal/src/console/ExecutionPlanView/usePlanData.test.tsx)
 
 Use untimed coloring when the available timings sum to zero. For a timed plan with a missing or `NaN` operator duration, keep node percentages at zero and use the lowest color level. Complete plans include fractional milliseconds in the total.
 

@@ -12,6 +12,8 @@ export type ConsoleResult<T extends object = Record<string, unknown>> = {
   destroy: () => void;
 };
 
-export interface PlanNodeData extends PreparedExecutionPlan {
+export interface PlanNodeData extends Omit<PreparedExecutionPlan, 'unionGroupId' | 'children'> {
+  unionGroupId?: string;
   timeMsPercent?: number;
+  children: PlanNodeData[];
 }

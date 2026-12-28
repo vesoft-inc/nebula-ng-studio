@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { GQLResultPlanInfo, GQLResultSummary } from '@nebula-contrib/studio-core/contracts';
 import { prepareExecutionPlan, type PreparedExecutionPlan } from '../prepareExecutionPlan';
+import type { PlanNodeData } from '../types';
 import explain from './explain-eg.json?raw';
 import profile from './profile-eg.json?raw';
 import { usePlanData } from './usePlanData';
@@ -34,6 +35,24 @@ function freezeTree(plan: GQLResultPlanInfo) {
   Object.freeze(plan);
 }
 describe('query protocol and plan presentation', () => {
+  it('allows internal nodes without a group path and keeps timing metadata on children', () => {
+    expectTypeOf<Pick<PlanNodeData, 'unionGroupId'>>().toEqualTypeOf<{ unionGroupId?: string }>();
+    expectTypeOf<PlanNodeData['children'][number]['timeMsPercent']>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<PreparedExecutionPlan['children'][number]['unionGroupId']>().toEqualTypeOf<string>();
+  });
+
+  it.each([
+    ['A', 'A', 'A'],
+    ['A-B', 'A-B', 'A-B-A-B'],
+    ['A-B', 'B', 'A-B'],
+  ])('uses the last path segment when nesting parent [%s] and child [%s]', (parent, child, path) => {
+    const plan = node('root', `Project[${parent}]`, [node('scan', `Scan[${child}]`)]);
+    freezeTree(plan);
+    const prepared = prepareExecutionPlan(plan);
+    expect(prepared.unionGroupId).toBe(parent);
+    expect(prepared.children[0]).toMatchObject({ groupId: child, unionGroupId: path, showName: 'Scan' });
+  });
+
   it.each([
     ['explain', explain, '109', 'webgui_group_id-S'],
     ['profile', profile, 'S2-0-0-110', 'P0-P1-SP0-SP2'],
